@@ -1,0 +1,261 @@
+/* ==========================================================================
+   PARTICIPANT PORTAL — MOBILE-FIRST RESPONSIVE STYLES
+   Includes sticky header, stage card, investment controls & mobile bottom bar
+   ========================================================================== */
+
+.p-header {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.p-header-inner {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.p-user-area {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.p-welcome {
+  text-align: right;
+  line-height: 1.25;
+}
+
+.p-welcome-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.p-welcome-id {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.p-main {
+  padding: var(--space-5) 0 var(--space-8);
+}
+
+/* Desktop/Tablet Horizontal Tabs */
+.p-tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border-color);
+  margin: var(--space-6) 0 var(--space-5);
+  overflow-x: auto;
+}
+
+.p-tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.p-tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.p-tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+/* Mobile Bottom Navigation */
+.p-mobile-nav {
+  display: none;
+}
+
+/* Stage + Invest Layout */
+.stage-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.presenter-banner {
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.presenter-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.countdown-box {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  text-align: center;
+  min-width: 128px;
+}
+
+.countdown-box.is-urgent {
+  background-color: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
+.countdown-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.countdown-value {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.countdown-box.is-urgent .countdown-value {
+  color: var(--warning);
+}
+
+.pitch-desc-box {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--bg-page);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Quick Chips */
+.quick-amounts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.chip-btn {
+  padding: 10px 8px;
+  min-height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background-color: var(--primary-soft);
+}
+
+.row-highlight {
+  background-color: var(--primary-soft) !important;
+}
+
+.podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.podium-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.podium-card.winner {
+  border-color: var(--primary);
+  background-color: var(--primary-soft);
+}
+
+@media (max-width: 920px) {
+  .stage-grid,
+  .podium-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .p-main {
+    padding-bottom: 90px;
+  }
+  .p-tabs {
+    display: none;
+  }
+  .p-welcome {
+    display: none;
+  }
+  .p-mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bg-surface);
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    z-index: 150;
+  }
+  .p-mobile-nav-btn {
+    background: transparent;
+    border: none;
+    padding: 10px 4px;
+    min-height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .p-mobile-nav-btn.active {
+    color: var(--primary);
+    background-color: var(--primary-soft);
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+  }
+}

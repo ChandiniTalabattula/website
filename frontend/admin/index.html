@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administrator Console — VentureStage</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+  <script defer src="/socket.io/socket.io.js"></script>
+  <script defer src="/js/api.js"></script>
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/admin.js"></script>
+</head>
+<body>
+  <!-- ================= ADMIN LOGIN VIEW ================= -->
+  <section id="admin-login-view" class="admin-auth-page" aria-labelledby="a-login-heading">
+    <div class="admin-auth-card">
+      <div class="mb-6">
+        <a href="/" class="brand mb-4">
+          <span class="brand-icon" style="background-color: var(--text-primary);" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">VentureStage Admin</span>
+            <span class="brand-subtitle">Authorized Event Control Console</span>
+          </span>
+        </a>
+        <h1 id="a-login-heading" style="font-size: 1.35rem; font-weight: 700;">Administrator Sign In</h1>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 4px;">
+          Sign in using one of the two provisioned event administrator accounts.
+        </p>
+      </div>
+
+      <form id="a-login-form" novalidate>
+        <div class="form-group">
+          <label for="a-email-input" class="form-label">Administrator Email</label>
+          <input type="email" id="a-email-input" class="input" placeholder="admin@collegeevent.local" autocomplete="username" required />
+          <span id="a-email-error" class="form-error" role="alert"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="a-password-input" class="form-label">Password</label>
+          <div class="password-wrapper">
+            <input type="password" id="a-password-input" class="input" placeholder="Enter administrator password" autocomplete="current-password" required />
+            <button type="button" id="a-toggle-password" class="password-toggle" aria-label="Show password" aria-pressed="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <span id="a-password-error" class="form-error" role="alert"></span>
+        </div>
+
+        <div id="a-login-alert" class="alert alert-danger hidden mb-4" role="alert"></div>
+
+        <button type="submit" id="a-login-btn" class="btn btn-primary btn-lg" style="width: 100%;">
+          Access Control Console
+        </button>
+      </form>
+
+      <div class="mt-4" style="text-align: center; font-size: 0.85rem;">
+        <a href="/">← Back to Event Home</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ADMIN CONSOLE SHELL ================= -->
+  <div id="admin-dashboard-view" class="admin-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-top">
+        <a href="/" class="brand">
+          <span class="brand-icon" style="background-color: var(--text-primary);" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">EventControl</span>
+            <span class="brand-subtitle">Admin Console</span>
+          </span>
+        </a>
+        <button type="button" id="sidebar-collapse-btn" class="btn btn-ghost btn-sm" aria-label="Toggle sidebar width">⇄</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-section="overview">
+          <span class="nav-label">Dashboard Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-section="presentations">
+          <span class="nav-label">Presentations &amp; Live Monitor</span>
+        </button>
+        <button type="button" class="nav-item" data-section="participants">
+          <span class="nav-label">Participant Management</span>
+        </button>
+        <button type="button" class="nav-item" data-section="results">
+          <span class="nav-label">Final Top 10 Results</span>
+        </button>
+        <button type="button" class="nav-item" data-section="audit">
+          <span class="nav-label">Audit Logs</span>
+        </button>
+        <button type="button" class="nav-item" data-section="settings">
+          <span class="nav-label">Event Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-text">
+          <strong id="sidebar-admin-name" style="color: var(--text-primary); display: block;">—</strong>
+          <span id="sidebar-admin-email" class="mono">—</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="admin-content-wrap">
+      <header class="admin-topbar">
+        <div class="flex gap-3" style="align-items: center;">
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-label="Open menu">☰</button>
+          <h1 id="topbar-page-title" style="font-size: 1.1rem; font-weight: 700;">Dashboard Overview</h1>
+        </div>
+
+        <div class="flex gap-2" style="align-items: center;">
+          <span id="a-conn-pill" class="conn-pill"><span class="conn-dot"></span><span id="a-conn-text">Live</span></span>
+          <span id="topbar-event-badge" class="badge badge-neutral">UPCOMING</span>
+          <button type="button" id="admin-refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          <button type="button" id="admin-logout-btn" class="btn btn-ghost btn-sm">Logout</button>
+        </div>
+      </header>
+
+      <main class="admin-main">
+        <!-- SECTION 1: OVERVIEW -->
+        <section id="section-overview">
+          <div id="ov-pending-banner" class="alert alert-warning hidden mb-6">
+            <div>
+              <strong>Pending Registrations:</strong>
+              <span id="ov-pending-count">0</span> participant(s) are awaiting activation.
+              <button type="button" id="ov-goto-participants-btn" class="btn btn-secondary btn-sm" style="margin-left: 8px;">Review Pending</button>
+            </div>
+          </div>
+
+          <div class="stats-grid mb-6">
+            <div class="stat-card">
+              <span class="stat-label">Registered Participants</span>
+              <span id="ov-total-participants" class="stat-value">0</span>
+              <span id="ov-active-participants" class="stat-meta">0 active</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Connected Now</span>
+              <span id="ov-connected-count" class="stat-value" style="color: var(--success);">0</span>
+              <span class="stat-meta">Authenticated participants online</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Presentations</span>
+              <span id="ov-presentations-progress" class="stat-value">0 / 0</span>
+              <span class="stat-meta">Completed / Total</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Current Presentation</span>
+              <span id="ov-current-presenter" class="stat-value" style="font-size: 1.05rem;">—</span>
+              <span id="ov-current-phase" class="stat-meta">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Total Coins Invested</span>
+              <span id="ov-coins-invested" class="stat-value" style="color: var(--primary);">0</span>
+              <span id="ov-investments-count" class="stat-meta">0 confirmed transactions</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Recent Investment Activity</h2>
+                <p class="card-subtitle">Live feed across all presentations</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Investor</th>
+                    <th>Presentation</th>
+                    <th>Presenter</th>
+                    <th class="text-right">Amount</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="ov-recent-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: PRESENTATION CONTROL & LIVE MONITORING -->
+        <section id="section-presentations" class="hidden">
+          <div class="workflow-stepper" aria-label="Presentation State Machine">
+            <div class="step-pill" data-step="WAITING">1. Waiting</div>
+            <div class="step-pill" data-step="ACTIVE">2. Active</div>
+            <div class="step-pill" data-step="UNDERSTANDING">3. 30s Window</div>
+            <div class="step-pill" data-step="PAUSED">4. Paused</div>
+            <div class="step-pill" data-step="INVESTMENT_CLOSED">5. Closed</div>
+            <div class="step-pill" data-step="COMPLETED">6. Completed</div>
+          </div>
+
+          <div class="control-grid mb-6">
+            <!-- Authoritative Control Panel -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Presentation Control</h2>
+                  <p class="card-subtitle">Server-authoritative timer &amp; sequential order</p>
+                </div>
+                <span id="ctrl-status-badge" class="badge badge-neutral">WAITING</span>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="ctrl-pres-select" class="form-label">Select Presentation</label>
+                  <select id="ctrl-pres-select" class="select"></select>
+                </div>
+
+                <div class="flex-between" style="background: var(--bg-page); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                  <div>
+                    <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 700;">SELECTED PRESENTATION</div>
+                    <div id="ctrl-pres-title" style="font-size: 1.05rem; font-weight: 700;">—</div>
+                    <div style="font-size: 0.84rem; color: var(--text-secondary);">Presenter: <strong id="ctrl-presenter-label">—</strong></div>
+                  </div>
+                  <div style="text-align: right;">
+                    <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 700;">SERVER REMAINING</div>
+                    <div id="ctrl-timer-display" class="mono" style="font-size: 1.55rem; font-weight: 700;">--:--</div>
+                  </div>
+                </div>
+
+                <div class="control-actions">
+                  <button type="button" id="btn-start-pres" class="btn btn-success btn-sm">Start</button>
+                  <button type="button" id="btn-pause-pres" class="btn btn-secondary btn-sm">Pause</button>
+                  <button type="button" id="btn-resume-pres" class="btn btn-primary btn-sm">Resume</button>
+                  <button type="button" id="btn-understanding-pres" class="btn btn-warning btn-sm">Start 30s Window</button>
+                  <button type="button" id="btn-end-pres" class="btn btn-danger btn-sm">Close Investments</button>
+                  <button type="button" id="btn-complete-pres" class="btn btn-primary btn-sm">Settle 75%/25% &amp; Complete</button>
+                  <button type="button" id="btn-next-pres" class="btn btn-secondary btn-sm">Next Presentation →</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Live Monitoring -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Live Investment Monitoring</h2>
+                  <p class="card-subtitle">Real-time transactions for selected presentation</p>
+                </div>
+                <span class="badge badge-primary" id="mon-connected-badge">0 online</span>
+              </div>
+              <div class="card-body">
+                <div class="stats-grid mb-4">
+                  <div class="stat-card">
+                    <span class="stat-label">Total Received</span>
+                    <span id="mon-total-coins" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-card">
+                    <span class="stat-label">Investors</span>
+                    <span id="mon-investor-count" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-card">
+                    <span class="stat-label">Time Left</span>
+                    <span id="mon-time-left" class="stat-value mono">--:--</span>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <input type="search" id="mon-search-input" class="input" placeholder="Filter live feed by participant ID or name..." aria-label="Filter monitoring feed" />
+                </div>
+
+                <div class="table-wrap" style="max-height: 280px; overflow-y: auto;">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Investor</th>
+                        <th class="text-right">Amount</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="mon-transactions-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- 75% / 25% Distribution Card -->
+          <article class="card mb-6">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">75% / 25% Distribution Summary</h2>
+                <p class="card-subtitle">Integer-safe deterministic allocation for selected presentation</p>
+              </div>
+              <span id="dist-status-badge" class="badge badge-neutral">Preview</span>
+            </div>
+            <div class="card-body">
+              <div class="dist-split">
+                <div class="dist-box">
+                  <div class="dist-box-label">Total Pool</div>
+                  <div id="dist-total-pool" class="dist-box-val">0 coins</div>
+                </div>
+                <div class="dist-box" style="background: var(--primary-soft); border-color: var(--primary-border);">
+                  <div class="dist-box-label">75% Presenter Share</div>
+                  <div id="dist-presenter-share" class="dist-box-val" style="color: var(--primary);">0 coins</div>
+                </div>
+                <div class="dist-box" style="background: var(--success-soft); border-color: var(--success-border);">
+                  <div class="dist-box-label">25% Investor Pool</div>
+                  <div id="dist-investor-pool" class="dist-box-val" style="color: var(--success);">0 coins</div>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Investor ID</th>
+                      <th>Investor Name</th>
+                      <th class="text-right">Invested</th>
+                      <th class="text-right">Share %</th>
+                      <th class="text-right">Reward</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dist-allocations-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+
+          <!-- Presentation Queue CRUD -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Presentation Queue Management</h2>
+                <p class="card-subtitle">Create presentations and edit waiting entries</p>
+              </div>
+              <button type="button" id="btn-open-create-pres" class="btn btn-primary btn-sm">+ Create Presentation</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Title</th>
+                    <th>Presenter</th>
+                    <th>Duration</th>
+                    <th>30s Window</th>
+                    <th>Status</th>
+                    <th class="text-right">Pool</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-pres-table-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- SECTION 3: PARTICIPANT MANAGEMENT -->
+        <section id="section-participants" class="card hidden">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Participant Management</h2>
+              <p class="card-subtitle">Create, approve, activate/deactivate accounts, and inspect profiles</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="btn-approve-all-pending" class="btn btn-success btn-sm">Approve All Pending</button>
+              <button type="button" id="btn-open-create-part" class="btn btn-primary btn-sm">+ Add Participant</button>
+            </div>
+          </div>
+          <div class="card-body" style="border-bottom: 1px solid var(--border-color);">
+            <div class="toolbar">
+              <div class="toolbar-inputs">
+                <input type="search" id="part-search-input" class="input" style="max-width: 280px;" placeholder="Search by ID, Name, or Email..." />
+                <select id="part-status-filter" class="select" style="max-width: 200px;">
+                  <option value="ALL">All Account Statuses</option>
+                  <option value="PENDING">Pending Approval</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="DEACTIVATED">Deactivated</option>
+                </select>
+              </div>
+              <span id="part-count-label" style="font-size: 0.85rem; color: var(--text-muted);">0 participants</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Full Name</th>
+                  <th>Email</th>
+                  <th class="text-right">Balance</th>
+                  <th class="text-right">Invested</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-participants-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 4: FINAL TOP 10 RESULTS -->
+        <section id="section-results" class="hidden">
+          <div class="card mb-6">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Final Top 10 Results Management</h2>
+                <p class="card-subtitle">Confirmed scoring: Remaining Balance DESC, then Total Investment DESC (non-investors excluded)</p>
+              </div>
+              <button type="button" id="btn-publish-final" class="btn btn-primary">Publish Final Top 10</button>
+            </div>
+            <div class="card-body">
+              <div id="final-readiness-msg" class="alert alert-info">Checking event completion...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Official Top 10 Preview</h2>
+              <span id="final-pub-badge" class="badge badge-neutral">Preview</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Participant ID</th>
+                    <th>Name</th>
+                    <th class="text-right">Remaining Balance</th>
+                    <th class="text-right">Total Invested</th>
+                    <th>Investments Count</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-final-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: AUDIT LOGS -->
+        <section id="section-audit" class="card hidden">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Administrator Audit Log</h2>
+              <p class="card-subtitle">Immutable trail of privileged administrative actions</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="admin-audit-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION 6: EVENT SETTINGS -->
+        <section id="section-settings" class="card hidden">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Event Workflow &amp; Policy Settings</h2>
+              <p class="card-subtitle">Explicit configuration for investment windows and registration approval</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="settings-form" style="max-width: 680px;">
+              <div class="form-group">
+                <label for="set-title" class="form-label">Event Title</label>
+                <input type="text" id="set-title" class="input" required />
+              </div>
+              <div class="form-group">
+                <label for="set-desc" class="form-label">Event Description</label>
+                <textarea id="set-desc" class="textarea" required></textarea>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="set-duration" class="form-label">Default Presentation Duration (sec)</label>
+                  <input type="number" id="set-duration" class="input" min="10" max="3600" required />
+                </div>
+                <div class="form-group">
+                  <label for="set-understanding" class="form-label">Default Understanding Window (sec)</label>
+                  <input type="number" id="set-understanding" class="input" min="0" max="600" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="set-auto-approve" />
+                  <span>Auto-approve participant self-registrations (grants 1,000 coins immediately)</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="set-open-active" />
+                  <span>Allow investments during ACTIVE presentation phase</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="set-open-understanding" />
+                  <span>Allow investments during 30s UNDERSTANDING phase</span>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  <!-- Create / Edit Presentation Modal -->
+  <div id="pres-form-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pres-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="pres-modal-title" class="modal-title">Create Presentation</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="pres-form-modal">×</button>
+      </div>
+      <form id="pres-modal-form">
+        <div class="modal-body">
+          <input type="hidden" id="pm-id" />
+          <div class="form-group">
+            <label for="pm-presenter" class="form-label">Assign Presenter (Active Participant)</label>
+            <select id="pm-presenter" class="select" required></select>
+          </div>
+          <div class="form-group">
+            <label for="pm-title" class="form-label">Presentation Title</label>
+            <input type="text" id="pm-title" class="input" required />
+          </div>
+          <div class="form-group">
+            <label for="pm-desc" class="form-label">Description</label>
+            <textarea id="pm-desc" class="textarea"></textarea>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="pm-order" class="form-label">Order #</label>
+              <input type="number" id="pm-order" class="input" min="1" required />
+            </div>
+            <div class="form-group">
+              <label for="pm-duration" class="form-label">Duration (sec)</label>
+              <input type="number" id="pm-duration" class="input" min="10" max="3600" value="180" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pm-understanding" class="form-label">Understanding Period (sec)</label>
+            <input type="number" id="pm-understanding" class="input" min="0" max="600" value="30" required />
+          </div>
+          <div id="pm-error" class="alert alert-danger hidden"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="pres-form-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Presentation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Create Participant Modal -->
+  <div id="create-part-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cp-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="cp-modal-title" class="modal-title">Register Participant Account</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="create-part-modal">×</button>
+      </div>
+      <form id="create-part-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="cp-fullname" class="form-label">Full Name *</label>
+            <input type="text" id="cp-fullname" class="input" required />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="cp-pid" class="form-label">Participant ID *</label>
+              <input type="text" id="cp-pid" class="input" placeholder="e.g., P050" required />
+            </div>
+            <div class="form-group">
+              <label for="cp-dept" class="form-label">Department</label>
+              <input type="text" id="cp-dept" class="input" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="cp-email" class="form-label">Email *</label>
+            <input type="email" id="cp-email" class="input" required />
+          </div>
+          <div class="form-group">
+            <label for="cp-password" class="form-label">Initial Password * (min 6 chars)</label>
+            <input type="password" id="cp-password" class="input" required />
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="cp-activate" checked />
+            <span>Activate immediately &amp; credit 1,000 coins</span>
+          </label>
+          <div id="cp-error" class="alert alert-danger hidden mt-3"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="create-part-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Participant</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Participant Detail Modal -->
+  <div id="part-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="detail-modal-title" class="modal-title">Participant Profile</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="part-detail-modal">×</button>
+      </div>
+      <div class="modal-body" id="detail-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="part-detail-modal">Close</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

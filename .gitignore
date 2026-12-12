@@ -1,0 +1,22 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+backend/node_modules/
+
+# Logs & runtime files
+*.log
+npm-debug.log*
+logs/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Database backups
+*.sql.bak
+backups/

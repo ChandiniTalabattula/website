@@ -1,0 +1,40 @@
+{
+  "name": "virtual-investment-game-backend",
+  "version": "1.0.0",
+  "description": "Backend server, PostgreSQL integration, and Socket.IO real-time engine for the Virtual Investment Game.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node src/database/migrate.js",
+    "db:seed": "node src/database/seed.js",
+    "db:seed:demo": "node src/database/seed.js --with-demo",
+    "test": "node --test tests/distributionService.test.js tests/rankingService.test.js tests/validators.test.js tests/stateMachine.test.js tests/apiAndSocket.test.js",
+    "test:unit": "node --test tests/distributionService.test.js tests/rankingService.test.js tests/validators.test.js tests/stateMachine.test.js",
+    "test:api": "node --test tests/apiAndSocket.test.js",
+    "test:db": "node --test tests/dbIntegration.test.js"
+  },
+  "keywords": [
+    "express",
+    "postgresql",
+    "socket.io",
+    "virtual-investment-game"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.3",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1",
+    "supertest": "^7.0.0"
+  }
+}
