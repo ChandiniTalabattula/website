@@ -12,12 +12,13 @@ const { recordAuditLog } = require('./auditService');
  * 3. Secondary criterion: highest total investment amount.
  * 4. Complete tie (same remaining balance AND same total investment): shared competition rank (1, 2, 3, 3, 5).
  */
-function computeFinalTopTen(participantStats) {
+function computeFinalTopTen(participantStats, minTeamsRequired = 1) {
+  const minRequired = Math.max(1, Number(minTeamsRequired ?? 1));
   const eligible = participantStats
     .filter(
       (p) =>
         p.accountStatus === ACCOUNT_STATUS.ACTIVE &&
-        Number(p.investmentCount) > 0 &&
+        Number(p.investmentCount) >= minRequired &&
         Number(p.totalInvested) > 0
     )
     .map((p) => ({
@@ -61,7 +62,8 @@ function computeFinalTopTen(participantStats) {
 /**
  * Provisional standings during the live event (before final publication).
  */
-function computeProvisionalStandings(participantStats) {
+function computeProvisionalStandings(participantStats, minTeamsRequired = 1) {
+  const minRequired = Math.max(1, Number(minTeamsRequired ?? 1));
   const active = participantStats
     .filter((p) => p.accountStatus === ACCOUNT_STATUS.ACTIVE)
     .map((p) => ({
@@ -71,7 +73,7 @@ function computeProvisionalStandings(participantStats) {
       remainingBalance: Number(p.remainingBalance),
       totalInvested: Number(p.totalInvested),
       investmentCount: Number(p.investmentCount),
-      eligible: Number(p.investmentCount) > 0
+      eligible: Number(p.investmentCount) >= minRequired && Number(p.totalInvested) > 0
     }));
 
   active.sort((a, b) => {

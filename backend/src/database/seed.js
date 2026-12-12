@@ -78,63 +78,36 @@ async function provisionFixedAdmins() {
 }
 
 async function seedDemoEventData() {
-  const demoParticipants = [
-    { pid: 'P001', name: 'Aarav Sharma', email: 'aarav.p001@event.local', dept: 'Computer Science' },
-    { pid: 'P002', name: 'Priya Nair', email: 'priya.p002@event.local', dept: 'Electronics' },
-    { pid: 'P003', name: 'Rohan Verma', email: 'rohan.p003@event.local', dept: 'Information Tech' },
-    { pid: 'P004', name: 'Ananya Patel', email: 'ananya.p004@event.local', dept: 'Mechanical' },
-    { pid: 'P005', name: 'Kabir Mehta', email: 'kabir.p005@event.local', dept: 'Data Science' }
-  ];
-
-  const demoPresentations = [
-    {
-      pid: 'P001',
-      title: 'SolarGrid Micro-Storage',
-      description: 'Affordable modular battery packs for rural campus microgrids.',
-      order: 1,
-      duration: 120,
-      understanding: 30
-    },
-    {
-      pid: 'P002',
-      title: 'CampusLoop Textbook Exchange',
-      description: 'Peer-to-peer verified semester textbook rental marketplace.',
-      order: 2,
-      duration: 120,
-      understanding: 30
-    },
-    {
-      pid: 'P003',
-      title: 'MediScan Triage Assistant',
-      description: 'Offline-first clinic queue prioritization for rural health centers.',
-      order: 3,
-      duration: 120,
-      understanding: 30
-    }
+  const demoTeams = [
+    { pid: 'T01', name: 'Prime Movers', email: 't01@team.local', m1: '24K41A0501', m2: '24K41A0502' },
+    { pid: 'T02', name: 'Euler’s Angels', email: 't02@team.local', m1: '24K41A0503', m2: '24K41A0504' },
+    { pid: 'T03', name: 'Fibonacci Five', email: 't03@team.local', m1: '24K41A0505', m2: '24K41A0506' },
+    { pid: 'T04', name: 'Pi Squad', email: 't04@team.local', m1: '24K41A0507', m2: '24K41A0508' },
+    { pid: 'T05', name: 'Golden Ratio', email: 't05@team.local', m1: '24K41A0509', m2: '24K41A0510' },
+    { pid: 'T06', name: 'Infinity Loop', email: 't06@team.local', m1: '24K41A0511', m2: '24K41A0512' }
   ];
 
   const demoPasswordHash = await bcrypt.hash('DemoPass123!', 10);
 
   await withTransaction(async (client) => {
-    const participantUserIds = {};
-
-    for (const p of demoParticipants) {
+    for (const t of demoTeams) {
       const { rows } = await client.query(
-        `INSERT INTO users (participant_id, full_name, email, password_hash, role, account_status)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO users (participant_id, full_name, email, password_hash, role, account_status, member1_jntu, member2_jntu)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (participant_id) DO UPDATE
-           SET full_name = EXCLUDED.full_name
+           SET full_name = EXCLUDED.full_name,
+               member1_jntu = EXCLUDED.member1_jntu,
+               member2_jntu = EXCLUDED.member2_jntu
          RETURNING id`,
-        [p.pid, p.name, p.email, demoPasswordHash, ROLES.PARTICIPANT, ACCOUNT_STATUS.ACTIVE]
+        [t.pid, t.name, t.email, demoPasswordHash, ROLES.PARTICIPANT, ACCOUNT_STATUS.ACTIVE, t.m1, t.m2]
       );
       const userId = rows[0].id;
-      participantUserIds[p.pid] = userId;
 
       await client.query(
-        `INSERT INTO participant_profiles (user_id, department, registration_source, approved_at)
-         VALUES ($1, $2, 'ADMIN', NOW())
+        `INSERT INTO participant_profiles (user_id, registration_source, approved_at)
+         VALUES ($1, 'ADMIN', NOW())
          ON CONFLICT (user_id) DO NOTHING`,
-        [userId, p.dept]
+        [userId]
       );
 
       const { rows: walletRows } = await client.query(
@@ -149,34 +122,14 @@ async function seedDemoEventData() {
         await client.query(
           `INSERT INTO wallet_transactions
              (wallet_id, transaction_type, amount, balance_before, balance_after, reference_type, reference_id, description)
-           VALUES ($1, $2, $3, 0, $3, 'REGISTRATION', $4, 'Initial starting virtual coins')`,
+           VALUES ($1, $2, $3, 0, $3, 'REGISTRATION', $4, 'Starting virtual coins')`,
           [walletRows[0].id, TRANSACTION_TYPES.INITIAL_GRANT, GAME_RULES.STARTING_COINS, userId]
-        );
-      }
-    }
-
-    for (const pres of demoPresentations) {
-      const presenterUserId = participantUserIds[pres.pid];
-      const { rows: presRows } = await client.query(
-        `INSERT INTO presentations (presenter_id, title, description, presentation_order, duration_seconds, understanding_period_seconds)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (presenter_id) DO NOTHING
-         RETURNING id`,
-        [presenterUserId, pres.title, pres.description, pres.order, pres.duration, pres.understanding]
-      );
-
-      if (presRows.length > 0) {
-        await client.query(
-          `INSERT INTO presentation_sessions (presentation_id, status)
-           VALUES ($1, 'WAITING')
-           ON CONFLICT (presentation_id) DO NOTHING`,
-          [presRows[0].id]
         );
       }
     }
   });
 
-  console.log('[seed] Demo participants (P001-P005, password: DemoPass123!) and 3 presentations seeded.');
+  console.log('[seed] Demo Math Club teams seeded (T01-T06).');
 }
 
 if (require.main === module) {

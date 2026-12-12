@@ -11,6 +11,7 @@ const presentationRoutes = require('./presentationRoutes');
 const investmentRoutes = require('./investmentRoutes');
 const resultsRoutes = require('./resultsRoutes');
 const auditRoutes = require('./auditRoutes');
+const gameRoutes = require('./gameRoutes');
 
 const router = express.Router();
 
@@ -37,5 +38,6 @@ router.use('/presentations', presentationRoutes);
 router.use('/investments', investmentRoutes);
 router.use('/results', resultsRoutes);
 router.use('/audit-logs', auditRoutes);
+router.use('/game', gameRoutes);
 
 module.exports = router;

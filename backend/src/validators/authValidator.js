@@ -65,8 +65,29 @@ function validateAdminLogin(body) {
   return { email, password };
 }
 
+const JNTU_REGEX = /^[A-Z0-9]{8,12}$/;
+
+function validateTeamEnter(body) {
+  const teamName = typeof body.teamName === 'string' ? body.teamName.trim() : '';
+  const jntu1 = typeof body.jntu1 === 'string' ? body.jntu1.trim().toUpperCase() : '';
+  const jntu2 = typeof body.jntu2 === 'string' ? body.jntu2.trim().toUpperCase() : '';
+
+  if (!teamName || teamName.length < 2 || teamName.length > 120) {
+    throw new AppError('Enter your team name (2–120 characters).', 400, 'VALIDATION_ERROR');
+  }
+  if (!JNTU_REGEX.test(jntu1) || !JNTU_REGEX.test(jntu2)) {
+    throw new AppError('Enter both JNTU numbers (8–12 letters/numbers each).', 400, 'VALIDATION_ERROR');
+  }
+  if (jntu1 === jntu2) {
+    throw new AppError('The two JNTU numbers must be different.', 400, 'VALIDATION_ERROR');
+  }
+
+  return { teamName, jntu1, jntu2 };
+}
+
 module.exports = {
   validateParticipantRegister,
   validateParticipantLogin,
-  validateAdminLogin
+  validateAdminLogin,
+  validateTeamEnter
 };

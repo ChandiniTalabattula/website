@@ -36,35 +36,23 @@ npm install
 *What this does:* Downloads Express, Socket.IO, PostgreSQL driver (`pg`), password hashing (`bcryptjs`), JWT, security middleware (`helmet`, `cors`, `express-rate-limit`), and test tools into `backend\node_modules`.
 
 ### Step 2: Create the PostgreSQL Database
-Open **pgAdmin 4** OR run `psql` in PowerShell (replace `YOUR_POSTGRES_PASSWORD` when prompted):
+PostgreSQL 17 is located at `C:\Program Files\PostgreSQL\17\bin\psql.exe`.
+Open PowerShell and run (enter your `postgres` password when prompted; check `PGDATABASE` inside `D:\math website\.env` for the generated database name):
 ```powershell
-psql -U postgres -h localhost -p 5432
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -h localhost -p 5432 -c "CREATE DATABASE YOUR_PGDATABASE_FROM_ENV;"
 ```
-Inside the `psql` prompt, run:
-```sql
-CREATE DATABASE virtual_investment_game;
-\q
-```
-*What this does:* Creates an empty PostgreSQL database named `virtual_investment_game`.
-*(If `psql` is not recognized in PATH, add `C:\Program Files\PostgreSQL\16\bin` to Windows Environment Variables PATH or use pgAdmin 4 -> Right-click Databases -> Create -> Database -> `virtual_investment_game`.)*
+*(Or open **pgAdmin 4** -> Servers -> PostgreSQL 17 -> right-click Databases -> Create -> Database -> paste the `PGDATABASE` value from `.env`.)*
 
-### Step 3: Configure Environment Variables (`.env`)
-From the project root `D:\math website`:
-```powershell
-cd "D:\math website"
-Copy-Item .env.example .env
-```
-Open `D:\math website\.env` in VS Code and update:
-1. `PGPASSWORD` — Set this to the `postgres` password you chose when installing PostgreSQL.
-2. `JWT_SECRET` — Replace with a long random string (at least 32 characters).
-3. `ADMIN1_EMAIL`, `ADMIN1_PASSWORD` and `ADMIN2_EMAIL`, `ADMIN2_PASSWORD` — Set secure passwords for the two fixed administrator accounts (never leave `ChangeMe...` placeholders).
+### Step 3: Set Your PostgreSQL Password in `.env`
+`D:\math website\.env` already has a randomized database name, `JWT_SECRET`, and two randomized administrator accounts configured.
+Open `D:\math website\.env` in VS Code and replace `ENTER_YOUR_POSTGRES_PASSWORD_HERE` on the `PGPASSWORD=` line with the `postgres` password you created when installing PostgreSQL 17.
 
 ### Step 4: Run Database Migrations
 ```powershell
 cd "D:\math website\backend"
 npm run db:migrate
 ```
-*What this does:* Executes `database/migrations/001_initial_schema.sql` to create all 12 tables, foreign keys, unique constraints, wallet non-negative checks, indexes, and the max-2-admins trigger.
+*What this does:* Executes `database/migrations/001_initial_schema.sql` and `002_math_club_teams.sql` to create all 12 tables, foreign keys, unique team/JNTU constraints, wallet non-negative checks, indexes, and triggers.
 
 ### Step 5: Provision the Two Fixed Administrator Accounts
 ```powershell
@@ -73,7 +61,7 @@ npm run db:seed
 ```
 *What this does:* Securely hashes `ADMIN1_PASSWORD` and `ADMIN2_PASSWORD` from `.env` using `bcryptjs` and inserts/updates the two fixed administrator accounts in PostgreSQL.
 
-*(Optional for quick practice)* To also insert 5 sample participants (`P001`–`P005`, password `DemoPass123!`) and 3 sample presentations:
+*(Optional for quick practice)* To also insert 6 sample Math Club teams (`T01`–`T06`):
 ```powershell
 npm run db:seed:demo
 ```
@@ -83,7 +71,7 @@ npm run db:seed:demo
 cd "D:\math website\backend"
 npm start
 ```
-The Express server listens on `0.0.0.0:3000` (configurable via `PORT` in `.env`), serves the APIs, runs Socket.IO, and hosts the `frontend\` website so Laptop and Mobile share one authoritative origin.
+The Express server listens on `0.0.0.0:3000`, serves the APIs, runs Socket.IO, and hosts the Math Club frontend so Laptop and Mobile share one authoritative origin.
 
 ---
 
@@ -91,9 +79,8 @@ The Express server listens on `0.0.0.0:3000` (configurable via `PORT` in `.env`)
 
 ### A. On Your Laptop
 Open a browser and visit:
-- **Home / Landing Page:** `http://localhost:3000`
-- **Participant Registration:** `http://localhost:3000/register.html`
-- **Participant Portal:** `http://localhost:3000/participant/`
+- **Math Club Event Home / Team Sign-In:** `http://localhost:3000`
+- **Participant / Team Portal:** `http://localhost:3000/participant/`
 - **Administrator Console:** `http://localhost:3000/admin/`
 
 ### B. Find Your Laptop's Local IPv4 Address
@@ -101,7 +88,7 @@ When `npm start` runs, the terminal prints your local Wi-Fi URL automatically! Y
 ```powershell
 ipconfig
 ```
-Look under **Wireless LAN adapter Wi-Fi** -> **IPv4 Address** (for example: `192.168.1.25`).
+Look under **Wireless LAN adapter Wi-Fi** -> **IPv4 Address** (for example: `192.168.1.12`).
 
 ### C. Allow Port `3000` Through Windows Firewall (One-Time Setup)
 By default, Windows Firewall blocks incoming connections from other devices on Wi-Fi. Open **PowerShell as Administrator** and run:
@@ -114,9 +101,7 @@ New-NetFirewallRule -DisplayName "VentureStage App Port 3000" -Direction Inbound
 1. Connect your mobile phone to the **exact same Wi-Fi network** as your laptop.
 2. Open Chrome or Safari on your mobile phone.
 3. Visit (using your laptop's IPv4 address):
-   - **Home:** `http://192.168.x.x:3000`
-   - **Participant Portal:** `http://192.168.x.x:3000/participant/`
-   - **Registration:** `http://192.168.x.x:3000/register.html`
+   - **Team Sign-In & Dashboard:** `http://192.168.x.x:3000`
 
 ---
 

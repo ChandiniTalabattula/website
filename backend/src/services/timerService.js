@@ -3,6 +3,7 @@
 const { PRESENTATION_STATUS } = require('../config/constants');
 const { withTransaction, getPool } = require('../database/pool');
 const { computeRemainingSeconds, getPublicEventSnapshot } = require('./eventService');
+const { closeAndSettleAuctionInTx } = require('./gameService');
 
 let timerHandle = null;
 let ticking = false;
@@ -18,8 +19,9 @@ async function processAuthoritativeTick(io) {
   try {
     const transitioned = await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `SELECT p.id, p.status, p.understanding_period_seconds, ps.deadline
+        `SELECT p.*, u.full_name AS "presenterName", ps.deadline
          FROM presentations p
+         JOIN users u ON u.id = p.presenter_id
          JOIN presentation_sessions ps ON ps.presentation_id = p.id
          WHERE p.status IN ('ACTIVE', 'UNDERSTANDING')
            AND ps.deadline IS NOT NULL
@@ -48,20 +50,9 @@ async function processAuthoritativeTick(io) {
           return { presentationId: p.id, eventName: 'presentation:understanding' };
         }
 
-        await client.query(
-          `UPDATE presentations SET status = 'INVESTMENT_CLOSED', updated_at = NOW() WHERE id = $1`,
-          [p.id]
-        );
-        await client.query(
-          `UPDATE presentation_sessions
-           SET status = 'INVESTMENT_CLOSED',
-               ended_at = NOW(),
-               deadline = NULL,
-               updated_at = NOW()
-           WHERE presentation_id = $1`,
-          [p.id]
-        );
-        return { presentationId: p.id, eventName: 'presentation:ended' };
+        // Direct auction close & automatic 75%/25% coin share distribution at 0:00
+        await closeAndSettleAuctionInTx(client, p, null);
+        return { presentationId: p.id, eventName: 'presentation:completed' };
       }
 
       if (p.status === PRESENTATION_STATUS.UNDERSTANDING) {
@@ -88,13 +79,15 @@ async function processAuthoritativeTick(io) {
       const snapshot = await getPublicEventSnapshot();
       io.emit(transitioned.eventName, snapshot);
       io.emit('event:statusChanged', snapshot);
+      io.emit('game:updated', { at: Date.now() });
       return;
     }
 
     // Emit regular 1-second authoritative timer heartbeat if presentation is live
     if (io) {
       const { rows: liveRows } = await getPool().query(
-        `SELECT p.id, p.status, p.remaining_seconds_when_paused AS "remainingSecondsWhenPaused", ps.deadline
+        `SELECT p.id, p.status, p.duration_seconds AS "durationSeconds",
+                p.remaining_seconds_when_paused AS "remainingSecondsWhenPaused", ps.deadline
          FROM presentations p
          JOIN presentation_sessions ps ON ps.presentation_id = p.id
          WHERE p.status IN ('ACTIVE', 'UNDERSTANDING')
@@ -106,6 +99,7 @@ async function processAuthoritativeTick(io) {
         io.emit('timer:tick', {
           presentationId: pres.id,
           status: pres.status,
+          totalMs: Number(pres.durationSeconds) * 1000,
           remainingSeconds: computeRemainingSeconds(pres, nowMs),
           deadlineEpochMs: pres.deadline ? new Date(pres.deadline).getTime() : null,
           serverTimeEpochMs: nowMs

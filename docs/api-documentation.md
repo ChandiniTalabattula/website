@@ -1,51 +1,28 @@
 # REST API & Socket.IO Documentation
 
-## REST Endpoints (`/api`)
+## Math Club Live Game Endpoints (`/api/game`)
+- `POST /api/game/team-enter` — Team self-registration or re-entry using `teamName`, `jntu1`, and `jntu2` (sets `HttpOnly` JWT cookie).
+- `GET /api/game/state` — Authoritative state snapshot filtered by role (`PARTICIPANT` receives own wallet/ledger and safe team statuses; `ADMIN` receives live investments, JNTU details, full ledger, connected count, and audit logs).
+- `POST /api/game/invest` — Submit whole-number virtual coin investment (`PARTICIPANT` or `ADMIN` on behalf of a team).
+- `POST /api/game/presentations/start` — Step 1: Start presenting stage for a selected team (`ADMIN`).
+- `POST /api/game/presentations/skip` — Skip currently presenting team before auction opens (`ADMIN`).
+- `POST /api/game/presentations/open-auction` — Step 2: Open timed circular auction (`ADMIN`).
+- `POST /api/game/presentations/pause` / `resume` / `adjust` / `restart` — Authoritative server timer controls (`ADMIN`).
+- `POST /api/game/presentations/close` — Step 3: Close auction now and atomically settle 75% / 25% coin shares (`ADMIN`).
+- `PUT /api/game/settings` — Update event title, auction seconds, minimum investment, minimum teams to back, starting coins, registration open, and leaderboard visibility (`ADMIN`).
+- `PATCH /api/game/teams/:id` / `DELETE /api/game/teams/:id` — Admin edit team name/JNTU/coins (audited) or remove unused team (`ADMIN`).
+- `POST /api/game/results/publish` / `unpublish` — Publish or hide Final Top 10 after all teams present (`ADMIN`).
+- `POST /api/game/reset` — Reset coins & results (`keep_teams`) or remove all teams (`clear_all`) (`ADMIN`).
 
-### Authentication
-- `POST /api/auth/register` — Self-register participant account.
-- `POST /api/auth/login/participant` — Participant login (sets `HttpOnly` JWT cookie).
-- `POST /api/auth/login/admin` — Administrator login (sets `HttpOnly` JWT cookie).
-- `POST /api/auth/logout` — Clears session cookie.
-- `GET /api/auth/me` — Returns current authenticated user & wallet (`requireAuth`).
-
-### Event & Settings
-- `GET /api/event/status` — Public live event snapshot.
-- `GET /api/event/admin-overview` — Admin metrics, live connected counts, recent activity (`ADMIN`).
-- `PUT /api/event/settings` — Update title, description, durations, auto-approve, and investment phase flags (`ADMIN`).
-
-### Participants & Wallet
-- `GET /api/participants/me/dashboard` — Full participant dashboard payload (`PARTICIPANT`).
-- `GET /api/wallet/me` — Wallet balance and ledger history (`PARTICIPANT`).
-- `GET /api/participants` — List/search/filter participants (`ADMIN`).
-- `POST /api/participants` — Admin-created participant (`ADMIN`).
-- `POST /api/participants/approve-all` — Bulk activate pending self-registrations (`ADMIN`).
-- `GET /api/participants/:id` — Participant profile detail (`ADMIN`).
-- `PATCH /api/participants/:id/status` — Activate (grants 1,000 coins on first activation) or deactivate (`ADMIN`).
-
-### Presentations & Workflow
-- `GET /api/presentations` — List sequential presentations (`requireAuth`).
-- `POST /api/presentations` — Create presentation (`ADMIN`).
-- `PUT /api/presentations/:id` — Edit waiting presentation (`ADMIN`).
-- `POST /api/presentations/:id/start` — Start presentation & authoritative deadline (`ADMIN`).
-- `POST /api/presentations/:id/pause` — Pause active/understanding presentation preserving remaining seconds (`ADMIN`).
-- `POST /api/presentations/:id/resume` — Resume paused presentation (`ADMIN`).
-- `POST /api/presentations/:id/understanding` — Transition to 30s understanding period (`ADMIN`).
-- `POST /api/presentations/:id/end` — Close investments (`ADMIN`).
-- `GET /api/presentations/:id/distribution` — View 75%/25% breakdown (`ADMIN`).
-- `POST /api/presentations/:id/complete` — Atomically settle 75%/25% rewards & mark completed (`ADMIN`).
-- `POST /api/presentations/next` — Advance active pointer to next waiting presentation (`ADMIN`).
-
-### Investments, Results & Audit
-- `POST /api/investments` — Submit confirmed whole-number investment `>= 100` (`PARTICIPANT`).
-- `GET /api/investments/me` — Own investment history (`PARTICIPANT`).
-- `GET /api/investments/admin` — Live monitoring transactions (`ADMIN`).
-- `GET /api/results` — Published Final Top 10 or provisional standings (`requireAuth`).
-- `GET /api/results/preview` — Admin Top 10 preview & completion check (`ADMIN`).
-- `POST /api/results/publish` — Publish Final Top 10 after all presentations complete (`ADMIN`).
+## Core Auth, Presentations & Results Endpoints (`/api`)
+- `GET /api/health` — Database connectivity check.
+- `POST /api/auth/login/admin` — Fixed administrator sign-in (`email`, `password`).
+- `POST /api/auth/logout` — Clear session cookie.
+- `GET /api/auth/me` — Current authenticated user (`requireAuth`).
+- `GET /api/results` / `/api/results/preview` / `POST /api/results/publish` — Final Top 10 ranking & publication.
 - `GET /api/audit-logs` — Administrator audit trail (`ADMIN`).
 
 ## Socket.IO Events
-- Public / All: `event:statusChanged`, `presentation:started`, `presentation:paused`, `presentation:resumed`, `presentation:understanding`, `presentation:ended`, `presentation:completed`, `timer:tick`, `results:published`
-- Participant Private (`user:<id>`): `wallet:updated`, `investment:confirmed`, `account:statusChanged`
-- Admin Room (`admins`): `investment:created`, `participant:registered`, `participant:updated`, `participant:bulkApproved`, `monitoring:connectedCount`
+- `game:updated` — Trigger authoritative state sync across connected laptop & mobile browsers.
+- `timer:tick` — 1-second authoritative server countdown sync (`deadlineEpochMs`, `totalMs`, `remainingSeconds`, `serverTimeEpochMs`).
+- `presentation:started`, `presentation:paused`, `presentation:resumed`, `presentation:completed`, `results:published`.
