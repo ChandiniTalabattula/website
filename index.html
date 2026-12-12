@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VentureStage — Virtual Participant Investment Game</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script defer src="js/mock-data.js"></script>
+  <script defer src="js/common.js"></script>
+</head>
+<body>
+  <header class="landing-header">
+    <div class="container flex-between">
+      <a href="index.html" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">VentureStage</span>
+          <span class="brand-subtitle">Virtual Participant Investment Platform</span>
+        </span>
+      </a>
+      <nav aria-label="Portal Navigation" class="flex gap-2">
+        <a href="participant.html" class="btn btn-secondary btn-sm">Participant Portal</a>
+        <a href="admin.html" class="btn btn-primary btn-sm">Admin Console</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container landing-hero">
+    <section class="hero-card" aria-labelledby="hero-heading">
+      <div class="hero-grid">
+        <div>
+          <span class="badge badge-primary">Live Event Simulation • Frontend Prototype</span>
+          <h1 id="hero-heading" class="hero-title">Interactive Virtual Coin Investing for Live Presentations</h1>
+          <p class="hero-desc">
+            Each registered participant begins with 1,000 free virtual coins (no real-world monetary value).
+            While presenters pitch one by one, eligible peers evaluate and invest virtual coins during the live window.
+          </p>
+          <div class="alert alert-info mt-6" role="note">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <div>
+              <strong>Virtual Currency Notice:</strong> Virtual coins used in this event have zero cash value.
+              This prototype uses browser <code>localStorage</code> solely to demonstrate multi-interface interactions.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Live Event Snapshot</h2>
+              <p class="card-subtitle">Synchronized mock event status</p>
+            </div>
+            <span id="landing-status-badge" class="badge badge-neutral">Loading...</span>
+          </div>
+          <div class="card-body">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <span class="stat-label">Participants</span>
+                <span id="landing-participants" class="stat-value">20</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Starting Coins</span>
+                <span class="stat-value">1,000</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Completed</span>
+                <span id="landing-completed" class="stat-value">0 / 20</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Current Stage</span>
+                <span id="landing-presenter" class="stat-value" style="font-size: 1.05rem;">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="portal-cards" aria-label="Choose Interface">
+      <article class="portal-card">
+        <div>
+          <span class="badge badge-success">For Presenters &amp; Investors</span>
+          <h2 class="mt-4" style="font-size: 1.3rem;">Participant Interface</h2>
+          <p class="mt-2" style="color: var(--text-secondary);">
+            Log in with your Participant ID to view your virtual wallet, track the live presenter countdown,
+            submit locked-in investments, and follow provisional rankings.
+          </p>
+        </div>
+        <div class="flex-between">
+          <span class="mono" style="color: var(--text-muted);">IDs: P01 – P20</span>
+          <a href="participant.html" class="btn btn-primary">Open Participant Login →</a>
+        </div>
+      </article>
+
+      <article class="portal-card">
+        <div>
+          <span class="badge badge-primary">For Authorized Event Controllers</span>
+          <h2 class="mt-4" style="font-size: 1.3rem;">Administrator Interface</h2>
+          <p class="mt-2" style="color: var(--text-secondary);">
+            Manage the presentation lifecycle, enforce the 30-second closing countdown, monitor real-time investments,
+            review 75% / 25% distributions, and publish final Top 10 results.
+          </p>
+        </div>
+        <div class="flex-between">
+          <span class="mono" style="color: var(--text-muted);">2 Admin Accounts</span>
+          <a href="admin.html" class="btn btn-secondary">Open Admin Console →</a>
+        </div>
+      </article>
+    </section>
+
+    <section class="mt-6" aria-labelledby="rules-heading">
+      <h2 id="rules-heading" style="font-size: 1.15rem; font-weight: 700;">Core Event Rules</h2>
+      <div class="rules-grid">
+        <div class="rule-box">
+          <h3>100 Coin Minimum</h3>
+          <p>Investments must be at least 100 virtual coins and cannot exceed your available balance.</p>
+        </div>
+        <div class="rule-box">
+          <h3>Single Final Commitment</h3>
+          <p>One investment per participant per presenter. Confirmed investments cannot be edited or withdrawn.</p>
+        </div>
+        <div class="rule-box">
+          <h3>Presentation + 30s Window</h3>
+          <p>Investments remain open during the presentation and for a 30-second closing countdown.</p>
+        </div>
+        <div class="rule-box">
+          <h3>75% / 25% Pool Split</h3>
+          <p>75% goes to the presenter; 25% is shared proportionally among that presentation's investors.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <div class="container flex-between">
+      <span>VentureStage • Frontend Demonstration Phase (No Backend / No Real Currency)</span>
+      <span>Tip: Open Participant &amp; Admin portals in separate tabs to test live state sync.</span>
+    </div>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      if (!window.MockData) return;
+      const state = window.MockData.loadState();
+      const completed = state.participants.filter(p => p.status === 'Completed').length;
+      const presenter = state.participants.find(p => p.id === state.presentation.currentPresenterId);
+
+      document.getElementById('landing-participants').textContent = state.participants.length;
+      document.getElementById('landing-completed').textContent = `${completed} / ${state.participants.length}`;
+      document.getElementById('landing-presenter').textContent = presenter ? `${presenter.id} • ${presenter.name}` : 'Event Finished';
+      const statusBadge = document.getElementById('landing-status-badge');
+      statusBadge.textContent = state.presentation.status;
+      if (window.CommonUI) {
+        statusBadge.className = `badge ${window.CommonUI.getStatusBadgeClass(state.presentation.status)}`;
+      }
+    });
+  </script>
+</body>
+</html>
