@@ -19,6 +19,13 @@ const submit = asyncHandler(async (req, res) => {
       investment: result.investment,
       presentationPool: result.presentationPool
     });
+
+    // Aggregate-only stage pool stats for other participants (zero private wallet leakage)
+    io.to('participants').emit('presentation:poolUpdated', {
+      presentationId: result.investment.presentationId,
+      totalInvested: result.presentationPool.totalInvested,
+      investorCount: result.presentationPool.investorCount
+    });
   }
 
   res.status(201).json({

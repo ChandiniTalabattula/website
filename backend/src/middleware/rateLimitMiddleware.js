@@ -9,7 +9,8 @@ const apiRateLimiter = env.isTest
   ? noopLimiter
   : rateLimit({
       windowMs: env.rateLimitWindowMs,
-      max: env.rateLimitMaxRequests,
+      // Support 200-500 participants concurrently active behind shared campus Wi-Fi NAT
+      max: env.isProd ? env.rateLimitMaxRequests : Math.max(env.rateLimitMaxRequests, 15000),
       standardHeaders: true,
       legacyHeaders: false,
       message: {
@@ -25,7 +26,8 @@ const authRateLimiter = env.isTest
   ? noopLimiter
   : rateLimit({
       windowMs: env.rateLimitWindowMs,
-      max: env.authRateLimitMaxRequests,
+      // Allow up to 600 participant sign-ins/registrations per NAT IP during a live local college event
+      max: env.isProd ? env.authRateLimitMaxRequests : Math.max(env.authRateLimitMaxRequests, 600),
       standardHeaders: true,
       legacyHeaders: false,
       message: {
@@ -37,7 +39,24 @@ const authRateLimiter = env.isTest
       }
     });
 
+const adminAuthRateLimiter = env.isTest
+  ? noopLimiter
+  : rateLimit({
+      windowMs: env.rateLimitWindowMs,
+      max: env.authRateLimitMaxRequests,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error: {
+          code: 'AUTH_RATE_LIMIT_EXCEEDED',
+          message: 'Too many administrator sign-in attempts. Please wait before retrying.'
+        }
+      }
+    });
+
 module.exports = {
   apiRateLimiter,
-  authRateLimiter
+  authRateLimiter,
+  adminAuthRateLimiter
 };

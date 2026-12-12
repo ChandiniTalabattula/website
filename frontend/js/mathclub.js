@@ -39,6 +39,7 @@
     selectedNextTeamId: '',
     draftAmt: '',
     pending: null,
+    isSubmittingInvest: false,
     msg: '',
     rc: false,
     cc: false,
@@ -473,10 +474,18 @@
         f = '<div class="msg warn">🎤 You are presenting. Other teams are investing in you!</div>';
       } else if (alreadyInvested) {
         f = `<div class="msg ok">✅ You invested ${alreadyInvested.amount} coins in this team. Good luck!</div>`;
+      } else if (p.accountStatus && p.accountStatus !== 'ACTIVE') {
+        f = '<div class="msg bad">Your team account is inactive and cannot invest.</div>';
+      } else if (c.paused) {
+        f = '<div class="msg warn">⏸ Auction is paused by the administrator. Investing resumes soon.</div>';
+      } else if (remMs() <= 0) {
+        f = '<div class="msg warn">⏱ Auction time has ended — investments are closing.</div>';
+      } else if (Number(p.balance || 0) < minInv) {
+        f = `<div class="msg bad">Minimum investment is ${minInv} coins. Your available balance is ${p.balance} coins.</div>`;
       } else if (S.pending) {
-        f = `<div class="msg warn">Invest ${am(S.pending, 18)} in ${esc(c.presenterName)}?<br>You cannot change it after this.</div>
-          <button type="button" class="b g2" data-action="confirm">Yes, invest</button>
-          <button type="button" class="b" data-action="cancel">Go back</button>`;
+        f = `<div class="msg warn">Invest ${am(S.pending, 18)} in ${esc(c.presenterName)}?<br>Remaining balance after investment: ${am(Number(p.balance) - Number(S.pending), 16)}<br>You cannot change or withdraw it after this.</div>
+          <button type="button" class="b g2" data-action="confirm" ${S.isSubmittingInvest ? 'disabled' : ''}>${S.isSubmittingInvest ? 'Submitting…' : 'Yes, invest'}</button>
+          <button type="button" class="b" data-action="cancel" ${S.isSubmittingInvest ? 'disabled' : ''}>Go back</button>`;
       } else {
         const mx = reserveCap(p);
         const chips = [minInv, 200, 300, 500].filter((v, i, a) => a.indexOf(v) === i && v <= mx);
@@ -485,9 +494,9 @@
             ${chips.map((v) => `<button type="button" data-chip="${v}">${v}</button>`).join('')}
             <button type="button" data-chip="${mx}">Max ${mx}</button>
           </div>
-          <input id="amt" type="number" inputmode="numeric" value="${esc(S.draftAmt)}" placeholder="Type amount" class="f" style="font-size:20px" />
+          <input id="amt" type="number" min="${minInv}" step="1" inputmode="numeric" value="${esc(S.draftAmt)}" placeholder="Type amount (min ${minInv})" class="f" style="font-size:20px" />
           <button type="button" class="b p big" data-action="pend">Invest</button>
-          <div class="note">Min ${minInv} coins. Max ${mx} now — keep ${minInv} coins for each team you still need to back.</div>`;
+          <div class="note">Available: ${p.balance} coins · Min ${minInv} coins · Max ${mx} now (keeps ${minInv} for remaining teams).</div>`;
       }
     } else if (c) {
       f = '<div class="note" style="text-align:center;margin-top:10px">Get ready — investing opens when the auction starts.</div>';
@@ -543,7 +552,7 @@
 
       <div class="c a2">
         <h2><i>∑</i>Current pot</h2>
-        ${potHtml(false)}
+        <div data-pot-box>${potHtml(false)}</div>
       </div>
 
       ${
@@ -594,14 +603,17 @@
     </div>`;
   }
 
-  function isEditingAdminField() {
+  function isUserEditingOrConfirming() {
+    if (S.pending && S.game?.current?.phase === 'auction' && !S.game?.current?.paused && remMs() > 0) {
+      return true;
+    }
     const el = document.activeElement;
     if (!el || !document.getElementById('app')?.contains(el)) return false;
-    return el.hasAttribute('data-setting') || el.hasAttribute('data-team-edit');
+    return el.id === 'amt' || el.hasAttribute('data-setting') || el.hasAttribute('data-team-edit');
   }
 
   function render(force = false) {
-    if (!force && isEditingAdminField()) {
+    if (!force && isUserEditingOrConfirming()) {
       S.pendingRenderAfterEdit = true;
       return;
     }
@@ -647,11 +659,14 @@
       if (data.serverTimeEpochMs) {
         S.serverClockOffsetMs = data.serverTimeEpochMs - Date.now();
       }
-      if (!data.current || data.current.phase !== 'auction') {
+      if (!data.current || data.current.phase !== 'auction' || data.current.paused) {
         S.pending = null;
+      }
+      if (!data.current || data.current.phase !== 'auction') {
         S.autoCloseTriggeredForId = null;
       }
-      render(forceRender);
+      const auctionNotActive = !data.current || data.current.phase !== 'auction' || data.current.paused;
+      render(forceRender || auctionNotActive);
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
         S.authUser = null;
@@ -684,8 +699,19 @@
       S.game.current.remainingMs = (tick.remainingSeconds || 0) * 1000;
     });
 
-    ['game:updated', 'presentation:started', 'presentation:paused', 'presentation:resumed', 'presentation:completed', 'results:published'].forEach(
-      (evt) => socket.on(evt, () => fetchGameState())
+    // Aggregate-only live pot update: updates pot card cleanly without disrupting active bid inputs
+    socket.on('game:poolUpdated', (payload) => {
+      if (!S.game?.current || Number(S.game.current.id) !== Number(payload?.presentationId)) return;
+      S.game.current.pot = Number(payload.pot || 0);
+      S.game.current.investorCount = Number(payload.investorCount || 0);
+      document.querySelectorAll('[data-pot-box]').forEach((box) => {
+        box.innerHTML = potHtml(false);
+      });
+    });
+
+    socket.on('game:updated', () => fetchGameState(false));
+    ['presentation:started', 'presentation:paused', 'presentation:resumed', 'presentation:completed', 'results:published'].forEach(
+      (evt) => socket.on(evt, () => fetchGameState(true))
     );
   }
 
@@ -795,17 +821,30 @@
         render(true);
         return;
       } else if (action === 'confirm') {
+        if (S.isSubmittingInvest || S.pending == null) return;
         const amount = S.pending;
-        S.pending = null;
-        await AppAPI.apiRequest('/api/game/invest', {
-          method: 'POST',
-          body: {
-            amount,
-            ...(S.authUser?.role === 'ADMIN' && S.viewTeamId ? { onBehalfOfUserId: S.viewTeamId } : {})
-          }
-        });
-        S.draftAmt = '';
-        S.msg = 'ok';
+        S.isSubmittingInvest = true;
+        render(true);
+        try {
+          await AppAPI.apiRequest('/api/game/invest', {
+            method: 'POST',
+            body: {
+              amount,
+              ...(S.authUser?.role === 'ADMIN' && S.viewTeamId ? { onBehalfOfUserId: S.viewTeamId } : {})
+            }
+          });
+          S.pending = null;
+          S.draftAmt = '';
+          S.msg = 'ok';
+        } catch (investErr) {
+          S.pending = null;
+          S.isSubmittingInvest = false;
+          S.msg = investErr.message;
+          await fetchGameState(true);
+          return;
+        } finally {
+          S.isSubmittingInvest = false;
+        }
       }
 
       await fetchGameState(true);
@@ -965,7 +1004,7 @@
     });
 
     document.addEventListener('focusout', () => {
-      if (S.pendingRenderAfterEdit && !isEditingAdminField()) {
+      if (S.pendingRenderAfterEdit && !isUserEditingOrConfirming()) {
         S.pendingRenderAfterEdit = false;
         render(true);
       }

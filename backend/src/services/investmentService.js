@@ -41,7 +41,8 @@ async function submitInvestment(investorUserId, { presentationId, amount }) {
         throw new AppError('Event is not currently live for investments.', 409, 'EVENT_NOT_LIVE');
       }
 
-      // 4-5. Lock target presentation & verify permitted investment phase against DB NOW()
+      // 4-5. Shared lock on presentation allows all concurrent participants to invest simultaneously
+      // while blocking admin phase changes mid-transaction; each investor's wallet row is locked FOR UPDATE below.
       const { rows: presRows } = await client.query(
         `SELECT p.*, ps.deadline, (ps.deadline > NOW()) AS "deadlineOpen",
                 pres.participant_id AS "presenterParticipantId", pres.full_name AS "presenterName"
@@ -49,7 +50,7 @@ async function submitInvestment(investorUserId, { presentationId, amount }) {
          JOIN users pres ON pres.id = p.presenter_id
          LEFT JOIN presentation_sessions ps ON ps.presentation_id = p.id
          WHERE p.id = $1
-         FOR UPDATE OF p`,
+         FOR SHARE OF p`,
         [presentationId]
       );
       const pres = presRows[0];
@@ -75,9 +76,10 @@ async function submitInvestment(investorUserId, { presentationId, amount }) {
       }
 
       // 7-9. Whole number & minimum enforcement (defense in depth alongside validator)
-      if (!Number.isInteger(amount) || amount < GAME_RULES.MIN_INVESTMENT) {
+      const minInvestment = Math.max(GAME_RULES.MIN_INVESTMENT, Number(settings.min_investment || GAME_RULES.MIN_INVESTMENT));
+      if (!Number.isInteger(amount) || amount < minInvestment) {
         throw new AppError(
-          `Investment must be a whole number of at least ${GAME_RULES.MIN_INVESTMENT} coins.`,
+          `Investment must be a whole number of at least ${minInvestment} coins.`,
           400,
           'INVALID_AMOUNT'
         );

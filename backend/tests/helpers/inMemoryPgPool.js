@@ -40,6 +40,9 @@ function createInMemoryPgPool() {
       invest_open_during_active: true,
       invest_open_during_understanding: true,
       auto_approve_registration: false,
+      min_teams_to_back: 4,
+      registration_open: true,
+      show_leaderboard: true,
       active_presentation_id: null,
       final_results_published: false,
       final_results_published_at: null,
@@ -81,6 +84,9 @@ function createInMemoryPgPool() {
             investOpenDuringActive: s.invest_open_during_active,
             investOpenDuringUnderstanding: s.invest_open_during_understanding,
             autoApproveRegistration: s.auto_approve_registration,
+            minTeamsToBack: s.min_teams_to_back,
+            registrationOpen: s.registration_open,
+            showLeaderboard: s.show_leaderboard,
             activePresentationId: s.active_presentation_id,
             finalResultsPublished: s.final_results_published,
             finalResultsPublishedAt: s.final_results_published_at,
@@ -329,7 +335,10 @@ function createInMemoryPgPool() {
       return { rows: u ? [u] : [] };
     }
 
-    if (q === 'SELECT id, initial_balance, current_balance FROM wallets WHERE user_id = $1 FOR UPDATE') {
+    if (
+      q === 'SELECT id, initial_balance, current_balance FROM wallets WHERE user_id = $1 FOR UPDATE' ||
+      q === 'SELECT id, current_balance FROM wallets WHERE user_id = $1 FOR UPDATE'
+    ) {
       const w = state.wallets.find((x) => x.user_id === params[0]);
       return { rows: w ? [w] : [] };
     }
@@ -596,7 +605,9 @@ function createInMemoryPgPool() {
 
     // Investment submission queries
     if (q.includes('FROM presentations p JOIN users pres ON pres.id = p.presenter_id') && q.includes('deadlineOpen')) {
-      const p = state.presentations.find((x) => x.id === params[0]);
+      const p = q.includes("WHERE p.status IN ('ACTIVE', 'UNDERSTANDING')")
+        ? state.presentations.find((x) => x.status === 'ACTIVE' || x.status === 'UNDERSTANDING')
+        : state.presentations.find((x) => x.id === params[0]);
       if (!p) return { rows: [] };
       const presUser = state.users.find((u) => u.id === p.presenter_id);
       const ps = state.presentation_sessions.find((x) => x.presentation_id === p.id) || {};
@@ -614,6 +625,11 @@ function createInMemoryPgPool() {
       };
     }
 
+    if (q === 'SELECT COUNT(*)::INTEGER AS cnt FROM investments WHERE participant_id = $1') {
+      const cnt = state.investments.filter((i) => i.participant_id === params[0]).length;
+      return { rows: [{ cnt }] };
+    }
+
     if (q.startsWith('SELECT id FROM investments WHERE participant_id = $1')) {
       const inv = state.investments.find(
         (i) => i.participant_id === params[0] && (i.presentation_id === params[1] || i.presenter_id === params[2])
@@ -628,6 +644,22 @@ function createInMemoryPgPool() {
     }
 
     if (q.startsWith('INSERT INTO investments (participant_id, presentation_id, presenter_id, amount, status)')) {
+      if (params[0] === params[2]) {
+        const err = new Error('chk_no_self_investment');
+        err.code = '23514';
+        throw err;
+      }
+      if (
+        state.investments.some(
+          (i) =>
+            (i.participant_id === params[0] && i.presentation_id === params[1]) ||
+            (i.participant_id === params[0] && i.presenter_id === params[2])
+        )
+      ) {
+        const err = new Error('uq_investment_participant_presentation');
+        err.code = '23505';
+        throw err;
+      }
       const inv = {
         id: state.seq.investments++,
         participant_id: params[0],
@@ -642,10 +674,14 @@ function createInMemoryPgPool() {
       return { rows: [{ id: inv.id, amount: inv.amount, status: inv.status, createdAt: inv.created_at }] };
     }
 
-    if (q.includes('COALESCE(SUM(amount), 0)::INTEGER AS "totalInvested"') && q.includes('WHERE presentation_id = $1')) {
+    if (
+      q.includes('WHERE presentation_id = $1') &&
+      (q.includes('AS "totalInvested"') || q.includes('AS "pot"'))
+    ) {
       const list = state.investments.filter((i) => i.presentation_id === params[0]);
+      const sum = list.reduce((s, i) => s + i.amount, 0);
       return {
-        rows: [{ totalInvested: list.reduce((s, i) => s + i.amount, 0), investorCount: list.length }]
+        rows: [{ totalInvested: sum, pot: sum, investorCount: list.length }]
       };
     }
 
@@ -715,6 +751,48 @@ function createInMemoryPgPool() {
     }
 
     // Dashboard & Results queries
+    if (q.includes('FROM investments i JOIN presentations p ON p.id = i.presentation_id JOIN users inv')) {
+      let list = [...state.investments];
+      let pIdx = 0;
+      if (q.includes('WHERE i.presentation_id = $1')) {
+        const targetPresId = params[pIdx++];
+        list = list.filter((i) => i.presentation_id === targetPresId);
+      }
+      if (q.includes('ILIKE')) {
+        const needle = String(params[pIdx] || '').replace(/%/g, '').toLowerCase();
+        list = list.filter((i) => {
+          const invUser = state.users.find((x) => x.id === i.participant_id) || {};
+          const presUser = state.users.find((x) => x.id === i.presenter_id) || {};
+          return (
+            (invUser.participant_id || '').toLowerCase().includes(needle) ||
+            (invUser.full_name || '').toLowerCase().includes(needle) ||
+            (presUser.participant_id || '').toLowerCase().includes(needle) ||
+            (presUser.full_name || '').toLowerCase().includes(needle)
+          );
+        });
+      }
+      return {
+        rows: list.reverse().map((i) => {
+          const p = state.presentations.find((x) => x.id === i.presentation_id);
+          const invUser = state.users.find((x) => x.id === i.participant_id);
+          const presUser = state.users.find((x) => x.id === i.presenter_id);
+          return {
+            id: i.id,
+            presentationId: i.presentation_id,
+            presentationTitle: p.title,
+            investorParticipantId: invUser.participant_id,
+            investorName: invUser.full_name,
+            presenterParticipantId: presUser.participant_id,
+            presenterName: presUser.full_name,
+            amount: i.amount,
+            status: i.status,
+            rewardAmount: i.reward_amount,
+            createdAt: i.created_at
+          };
+        })
+      };
+    }
+
     if (q.includes('FROM investments i JOIN presentations p') && q.includes('WHERE i.participant_id = $1')) {
       return {
         rows: state.investments

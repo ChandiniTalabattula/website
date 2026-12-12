@@ -926,6 +926,8 @@ async function submitMathClubInvestment(actorUser, { amount, onBehalfOfUserId = 
       const { rows: settingsRows } = await client.query('SELECT * FROM event_settings WHERE id = 1');
       const settings = settingsRows[0];
 
+      // Shared row lock on presentation lets all eligible participants invest concurrently
+      // while each participant's wallet row is exclusively locked FOR UPDATE below.
       const { rows: presRows } = await client.query(
         `SELECT p.*, ps.deadline, (ps.deadline > NOW()) AS "deadlineOpen",
                 pres.full_name AS "presenterName"
@@ -933,7 +935,7 @@ async function submitMathClubInvestment(actorUser, { amount, onBehalfOfUserId = 
          JOIN users pres ON pres.id = p.presenter_id
          LEFT JOIN presentation_sessions ps ON ps.presentation_id = p.id
          WHERE p.status IN ('ACTIVE', 'UNDERSTANDING')
-         FOR UPDATE OF p`
+         FOR SHARE OF p`
       );
       const pres = presRows[0];
       if (!pres || !pres.deadlineOpen) {
@@ -1028,10 +1030,25 @@ async function submitMathClubInvestment(actorUser, { amount, onBehalfOfUserId = 
         });
       }
 
+      const { rows: poolRows } = await client.query(
+        `SELECT COALESCE(SUM(amount), 0)::INTEGER AS "pot", COUNT(*)::INTEGER AS "investorCount"
+         FROM investments
+         WHERE presentation_id = $1`,
+        [pres.id]
+      );
+
       return {
         investorUserId,
-        investment: invInsert[0],
-        balance: balAfter
+        presentationId: pres.id,
+        presenterName: pres.presenterName,
+        investment: {
+          ...invInsert[0],
+          investorUserId,
+          investorName: investor.full_name
+        },
+        balance: balAfter,
+        pot: poolRows[0].pot,
+        investorCount: poolRows[0].investorCount
       };
     });
   } catch (err) {

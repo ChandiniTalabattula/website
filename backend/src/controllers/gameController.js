@@ -104,7 +104,31 @@ const invest = asyncHandler(async (req, res) => {
   const amount = parseStrictWholeCoins(req.body?.amount);
   const onBehalfOfUserId = req.body?.onBehalfOfUserId ? Number(req.body.onBehalfOfUserId) : null;
   const result = await gameService.submitMathClubInvestment(req.user, { amount, onBehalfOfUserId });
-  broadcastGameUpdated(req);
+
+  const io = req.app.get('io');
+  if (io) {
+    // Notify the investing team privately
+    io.to(`user:${result.investorUserId}`).emit('wallet:updated', {
+      currentBalance: result.balance
+    });
+    io.to(`user:${result.investorUserId}`).emit('investment:confirmed', result.investment);
+
+    // Notify administrators for live monitoring without disrupting other participants' input forms
+    io.to('admins').emit('investment:created', {
+      investment: result.investment,
+      presentationPool: { totalInvested: result.pot, investorCount: result.investorCount }
+    });
+    io.to('admins').emit('game:updated', { at: Date.now() });
+
+    // Broadcast ONLY aggregate pool stats to participants so active bid inputs are preserved
+    io.to('participants').emit('game:poolUpdated', {
+      presentationId: result.presentationId,
+      pot: result.pot,
+      investorCount: result.investorCount,
+      at: Date.now()
+    });
+  }
+
   res.status(201).json({ success: true, data: result });
 });
 

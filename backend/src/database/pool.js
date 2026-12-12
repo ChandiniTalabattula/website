@@ -9,9 +9,9 @@ function createPoolConfig() {
   if (env.databaseUrl) {
     return {
       connectionString: env.databaseUrl,
-      max: 20,
+      max: 50,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000
+      connectionTimeoutMillis: 10000
     };
   }
 
@@ -21,9 +21,9 @@ function createPoolConfig() {
     database: env.pg.database,
     user: env.pg.user,
     password: env.pg.password,
-    max: 20,
+    max: 50,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000
+    connectionTimeoutMillis: 10000
   };
 }
 
