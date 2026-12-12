@@ -55,11 +55,14 @@ function validateParticipantLogin(body) {
 }
 
 function validateAdminLogin(body) {
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim().toLowerCase() : null;
   const password = typeof body.password === 'string' ? body.password : '';
 
-  if (!EMAIL_REGEX.test(email) || !password) {
-    throw new AppError('Valid administrator email and password are required.', 400, 'VALIDATION_ERROR');
+  if (email && !EMAIL_REGEX.test(email)) {
+    throw new AppError('Valid administrator email is required.', 400, 'VALIDATION_ERROR');
+  }
+  if (!password) {
+    throw new AppError('Admin password is required.', 400, 'VALIDATION_ERROR');
   }
 
   return { email, password };

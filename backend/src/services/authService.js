@@ -170,30 +170,48 @@ async function loginParticipant({ identifier, password }) {
 
 async function loginAdmin({ email, password }) {
   const pool = getPool();
-  const { rows } = await pool.query(
-    `SELECT id, participant_id AS "participantId", full_name AS "fullName", email,
-            password_hash AS "passwordHash", role, account_status AS "accountStatus"
-     FROM users
-     WHERE role = $1 AND LOWER(email) = LOWER($2)
-     LIMIT 1`,
-    [ROLES.ADMIN, email]
-  );
+  let matchedAdmin = null;
 
-  const admin = rows[0];
-  if (!admin) {
-    throw new AppError('Invalid administrator email or password.', 401, 'INVALID_CREDENTIALS');
+  if (email) {
+    const { rows } = await pool.query(
+      `SELECT id, participant_id AS "participantId", full_name AS "fullName", email,
+              password_hash AS "passwordHash", role, account_status AS "accountStatus"
+       FROM users
+       WHERE role = $1 AND LOWER(email) = LOWER($2)
+       LIMIT 1`,
+      [ROLES.ADMIN, email]
+    );
+    const admin = rows[0];
+    if (!admin || !(await bcrypt.compare(password, admin.passwordHash))) {
+      throw new AppError('Invalid administrator email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+    matchedAdmin = admin;
+  } else {
+    const { rows } = await pool.query(
+      `SELECT id, participant_id AS "participantId", full_name AS "fullName", email,
+              password_hash AS "passwordHash", role, account_status AS "accountStatus"
+       FROM users
+       WHERE role = $1 AND account_status = $2
+       ORDER BY id ASC
+       LIMIT 2`,
+      [ROLES.ADMIN, ACCOUNT_STATUS.ACTIVE]
+    );
+    for (const candidate of rows) {
+      if (await bcrypt.compare(password, candidate.passwordHash)) {
+        matchedAdmin = candidate;
+        break;
+      }
+    }
+    if (!matchedAdmin) {
+      throw new AppError('Wrong password.', 401, 'INVALID_CREDENTIALS');
+    }
   }
 
-  const passwordMatch = await bcrypt.compare(password, admin.passwordHash);
-  if (!passwordMatch) {
-    throw new AppError('Invalid administrator email or password.', 401, 'INVALID_CREDENTIALS');
-  }
-
-  if (admin.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+  if (matchedAdmin.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
     throw new AppError('Administrator account is not active.', 403, 'ACCOUNT_INACTIVE');
   }
 
-  const safeAdmin = await getSafeUserById(admin.id, pool);
+  const safeAdmin = await getSafeUserById(matchedAdmin.id, pool);
   const token = signAuthToken(safeAdmin);
   return { user: safeAdmin, token };
 }

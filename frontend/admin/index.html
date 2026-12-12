@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Admin Console — Math Club Investment Challenge</title>
+  <title>Math Club Investment Challenge</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <link rel="stylesheet" href="/css/mathclub.css" />
   <script defer src="/socket.io/socket.io.js"></script>
@@ -10,31 +10,9 @@
   <script defer src="/js/mathclub.js"></script>
 </head>
 <body data-default-mode="admin">
-  <div class="mb" aria-hidden="true">
-    <span style="left:3%;top:14%;font-size:70px;color:#6d4aff">∑</span>
-    <span style="left:86%;top:9%;font-size:64px;color:#ff5fa2;animation-delay:-2s">π</span>
-    <span style="left:8%;top:62%;font-size:56px;color:#00b4ff;animation-delay:-4s">√x</span>
-    <span style="left:80%;top:58%;font-size:80px;color:#ffb347;animation-delay:-1s">∞</span>
-    <span style="left:46%;top:86%;font-size:70px;color:#6d4aff;animation-delay:-5s">∫</span>
-    <span style="left:92%;top:84%;font-size:60px;color:#0fae78;animation-delay:-3s">θ</span>
-  </div>
-
-  <header class="hd">
-    <div class="in">
-      <div>
-        <h1 id="ttl">🪙 Math Club Investment Challenge</h1>
-        <small>
-          <span class="eq">75% + 25% = 100%</span>
-          <span class="eq">Just for fun · virtual coins · no cash value</span>
-        </small>
-      </div>
-      <div id="who"></div>
-    </div>
-    <svg class="wave" viewBox="0 0 1200 30" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 15 Q 50 0 100 15 T 200 15 T 300 15 T 400 15 T 500 15 T 600 15 T 700 15 T 800 15 T 900 15 T 1000 15 T 1100 15 T 1200 15 V30 H0Z" fill="var(--bg)" />
-    </svg>
-  </header>
-
-  <main class="w" id="app"></main>
+  <div class="mb"><span style="left:3%;top:14%;font-size:70px;color:#6d4aff">∑</span><span style="left:86%;top:9%;font-size:64px;color:#ff5fa2;animation-delay:-2s">π</span><span style="left:8%;top:62%;font-size:56px;color:#00b4ff;animation-delay:-4s">√x</span><span style="left:80%;top:58%;font-size:80px;color:#ffb347;animation-delay:-1s">∞</span><span style="left:46%;top:86%;font-size:70px;color:#6d4aff;animation-delay:-5s">∫</span><span style="left:92%;top:84%;font-size:60px;color:#0fae78;animation-delay:-3s">θ</span><span style="left:30%;top:34%;font-size:54px;color:#ff5fa2;animation-delay:-6s">Δ</span><span style="left:62%;top:24%;font-size:56px;color:#00b4ff;animation-delay:-7s">≈</span><span style="left:20%;top:88%;font-size:50px;color:#ffb347;animation-delay:-2.5s">x²</span><span style="left:70%;top:90%;font-size:50px;color:#6d4aff;animation-delay:-4.5s">φ</span><span style="left:52%;top:50%;font-size:46px;color:#0fae78;animation-delay:-1.5s">±</span><span style="left:2%;top:40%;font-size:48px;color:#ff5fa2;animation-delay:-3.5s">÷</span></div>
+  <div class="hd"><div class="in"><div><h1 id="ttl"></h1><small><span class="eq">75% + 25% = 100%</span> <span class="eq">Just for fun · virtual coins · no cash value</span></small></div><div id="who"></div></div>
+  <svg class="wave" viewBox="0 0 1200 30" preserveAspectRatio="none"><path d="M0 15 Q 50 0 100 15 T 200 15 T 300 15 T 400 15 T 500 15 T 600 15 T 700 15 T 800 15 T 900 15 T 1000 15 T 1100 15 T 1200 15 V30 H0Z" fill="var(--bg)" /></svg></div>
+  <div class="w" id="app"></div>
 </body>
 </html>

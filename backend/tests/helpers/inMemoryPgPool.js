@@ -292,6 +292,23 @@ function createInMemoryPgPool() {
       };
     }
 
+    if (q.includes('FROM users WHERE role = $1 AND account_status = $2')) {
+      const matches = state.users
+        .filter((x) => x.role === params[0] && x.account_status === params[1])
+        .sort((a, b) => a.id - b.id)
+        .slice(0, 2)
+        .map((u) => ({
+          id: u.id,
+          participantId: u.participant_id,
+          fullName: u.full_name,
+          email: u.email,
+          passwordHash: u.password_hash,
+          role: u.role,
+          accountStatus: u.account_status
+        }));
+      return { rows: matches };
+    }
+
     if (q === 'SELECT id, participant_id, role, account_status FROM users WHERE id = $1 FOR UPDATE') {
       const u = state.users.find((x) => x.id === params[0]);
       return { rows: u ? [u] : [] };

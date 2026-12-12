@@ -65,11 +65,22 @@ test('Full-stack API + Auth/RBAC + Concurrency + Socket.IO real-time lifecycle',
   let p2Socket;
 
   try {
-    // 1. Admin authentication & RBAC check
+    // 1. Admin authentication & RBAC check (email+password and password-only)
     const badAdminLogin = await adminAgent
       .post('/api/auth/login/admin')
       .send({ email: 'admin1@test.local', password: 'WrongPassword' });
     assert.equal(badAdminLogin.status, 401);
+
+    const badPwOnlyAdminLogin = await request(httpServer)
+      .post('/api/auth/login/admin')
+      .send({ password: 'WrongPassword' });
+    assert.equal(badPwOnlyAdminLogin.status, 401);
+
+    const pwOnlyAdminLogin = await request(httpServer)
+      .post('/api/auth/login/admin')
+      .send({ password: 'AdminPass!23' });
+    assert.equal(pwOnlyAdminLogin.status, 200);
+    assert.equal(pwOnlyAdminLogin.body.data.user.role, 'ADMIN');
 
     const adminLoginRes = await adminAgent
       .post('/api/auth/login/admin')

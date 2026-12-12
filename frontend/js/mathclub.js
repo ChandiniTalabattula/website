@@ -1,7 +1,7 @@
 /* ==========================================================================
    MATH CLUB INVESTMENT CHALLENGE — FULL-STACK CLIENT CONTROLLER
-   Connects the colourful Math Club UI directly to Express REST APIs,
-   PostgreSQL state, and Socket.IO real-time synchronization.
+   Preserves the exact frontend UI while connecting every action to the
+   Node.js + Express + PostgreSQL + Socket.IO backend.
    ========================================================================== */
 
 (function (global) {
@@ -40,11 +40,8 @@
     draftAmt: '',
     pending: null,
     msg: '',
-    msgType: 'bad',
     rc: false,
     cc: false,
-    showAdminPw: false,
-    connected: false,
     serverClockOffsetMs: 0,
     pendingRenderAfterEdit: false,
     autoCloseTriggeredForId: null
@@ -66,13 +63,10 @@
       "'": '&#39;'
     }[c]));
   const coin = (n) =>
-    `<svg class="cn" width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="cg${n}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f09a00"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="url(#cg${n})" stroke="#c98a00" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#fff3b0" stroke-width="1.3"/></svg>`;
+    `<svg class="cn" width="${n}" height="${n}" viewBox="0 0 24 24"><defs><radialGradient id="cg${n}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f09a00"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="url(#cg${n})" stroke="#c98a00" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#fff3b0" stroke-width="1.3"/></svg>`;
   const am = (v, sz = 20) => `<span class="am">${coin(sz)}<b>${esc(v)}</b></span>`;
   const dl = (s) => (s % 60 === 0 ? `${s / 60} min` : `${s} sec`);
-  const fmtTime = (iso) => {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  };
+  const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString() : '');
 
   function teamsList() {
     return S.game?.teams || [];
@@ -96,11 +90,11 @@
     return (
       S.game?.settings || {
         eventTitle: 'Math Club Investment Challenge',
-        dur: 60,
-        min: 100,
-        minTeams: 4,
-        start: 1000,
-        regOpen: true,
+        defaultDurationSeconds: 60,
+        minInvestment: 100,
+        minTeamsToBack: 4,
+        startingCoins: 1000,
+        registrationOpen: true,
         showLeaderboard: true,
         finalResultsPublished: false
       }
@@ -147,7 +141,7 @@
       return 'You already invested in this team.';
     }
     if (!Number.isInteger(n) || n < minInv) {
-      return `Please enter at least ${minInv} coins (whole number).`;
+      return `Please enter at least ${minInv} coins.`;
     }
     if (n > team.balance) {
       return `You only have ${team.balance} coins.`;
@@ -170,8 +164,9 @@
   }
 
   function pill(team) {
-    if (team.stageStatus === 'PRESENTING') return '<span class="pl pr">🎤 Presenting now</span>';
-    if (team.stageStatus === 'AUCTION') return '<span class="pl ok">🔔 Auction open</span>';
+    if (team.stageStatus === 'PRESENTING' || team.stageStatus === 'AUCTION') {
+      return '<span class="pl pr">🎤 Presenting now</span>';
+    }
     if (team.stageStatus === 'DONE') return '<span class="pl ok">✅ Presented</span>';
     return '<span class="pl wt">⏳ Waiting</span>';
   }
@@ -248,8 +243,7 @@
     const c = S.game?.current;
     if (!c) return '<span class="mut">Nothing on stage right now.</span>';
     const t = Number(c.pot || 0);
-    const invPool = Math.floor(t * 0.25);
-    const presShare = Math.floor(t * 0.75);
+    const inv = Math.floor(t * 0.25);
     const listHtml =
       isAdminView && Array.isArray(c.investments)
         ? c.investments
@@ -261,7 +255,7 @@
         : '';
 
     return `<div style="font-size:18px">Pot: ${am(t, 28)} <span class="mut">from ${c.investorCount} team${c.investorCount === 1 ? '' : 's'}</span></div>
-      <div class="note">Presenter ≈ ${am(presShare, 16)} + Investors ≈ ${am(invPool, 16)} = ${am(presShare + invPool, 16)}</div>
+      <div class="note">Presenter ≈ ${am(t - inv, 16)} + Investors ≈ ${am(inv, 16)} = ${am(t, 16)}</div>
       ${listHtml}`;
   }
 
@@ -292,18 +286,14 @@
         ${
           S.lm === 'team'
             ? `<form id="team-login-form" novalidate>
-                <input id="tn" class="f" placeholder="Team name" autocomplete="off" />
-                <input id="j1" class="f" placeholder="Member 1 JNTU number (e.g., 24K41A0501)" autocomplete="off" />
-                <input id="j2" class="f" placeholder="Member 2 JNTU number (e.g., 24K41A0502)" autocomplete="off" />
+                <input id="tn" class="f" placeholder="Team name" />
+                <input id="j1" class="f" placeholder="Member 1 JNTU number" />
+                <input id="j2" class="f" placeholder="Member 2 JNTU number" />
                 <button type="submit" class="b p big">Enter the game →</button>
                </form>
                <div class="note">New team? Fill this in to register. Coming back? Enter the same team name and JNTU numbers to rejoin. The same JNTU numbers cannot register a second team.</div>`
             : `<form id="admin-login-form" novalidate>
-                <input id="ae" type="email" class="f" placeholder="Administrator email" autocomplete="username" />
-                <div class="pw-wrap">
-                  <input id="pw" type="${S.showAdminPw ? 'text' : 'password'}" placeholder="Admin password" autocomplete="current-password" />
-                  <button type="button" class="pw-eye" data-action="toggle-pw">${S.showAdminPw ? 'Hide' : 'Show'}</button>
-                </div>
+                <input id="pw" type="password" class="f" placeholder="Admin password" />
                 <button type="submit" class="b p big">Sign in as admin</button>
                </form>`
         }
@@ -347,22 +337,21 @@
           <button type="button" class="b" data-action="restart">↺ Restart ${dl(durSec)}</button>
         </div>
         <button type="button" class="b d big" data-action="close">⏹ Step 3: Close auction now</button>
-        <div class="note">At 0:00 the auction closes automatically and 75% / 25% coin shares are distributed.</div>`;
+        <div class="note">At 0:00 the auction closes by itself and coins are shared out.</div>`;
     }
 
     const totalCoins = teams.reduce((x, p) => x + Number(p.balance || 0), 0);
     const ledger = g.allLedger || [];
     const audit = g.auditLogs || [];
-    const onlineCount = g.connected?.connectedParticipants ?? 0;
 
     return `<div class="tiles">
-      <div class="tile t1" data-s="∑"><b>${teams.length}</b><span>Teams joined (${onlineCount} online)</span></div>
+      <div class="tile t1" data-s="∑"><b>${teams.length}</b><span>Teams joined</span></div>
       <div class="tile t2" data-s="π"><b>${g.finished.length}/${teams.length}</b><span>Presented</span></div>
       <div class="tile t3" data-s="∞"><b>${totalCoins}</b><span>Coins in play</span></div>
       <div class="tile t4" data-s="√"><b>${c ? (isAuc ? 'Auction' : 'On stage') : 'Idle'}</b><span>Status</span></div>
     </div>
 
-    ${S.msg ? `<div class="msg ${S.msgType === 'ok' ? 'ok' : 'bad'}" style="margin-bottom:14px">${esc(S.msg)}</div>` : ''}
+    ${S.msg ? `<div class="msg bad" style="margin-bottom:14px">${esc(S.msg)}</div>` : ''}
 
     <div class="g">
       <div class="c a1">
@@ -394,7 +383,7 @@
               : `<button type="button" class="b p" ${allDone ? '' : 'disabled'} data-action="final">🎉 Publish final Top 10</button>`
           }
         </div>
-        <div class="note">Available after every team has presented. Only teams that backed ${cfg.minTeamsToBack}+ teams are eligible. Ranked by remaining coins, then total invested.</div>
+        <div class="note">Available after every team has presented. Only teams that backed ${cfg.minTeamsToBack}+ teams are eligible. Ranked by coins &amp; total invested.</div>
       </div>
 
       <div class="c a5">
@@ -437,7 +426,7 @@
 
       <div class="c a3 full">
         <details>
-          <summary>📒 Coin ledger (${ledger.length})</summary>
+          <summary>📒 Coin ledger</summary>
           <div class="s">
             <table>
               ${ledger.map((x) => `<tr><td>${fmtTime(x.createdAt)}</td><td>${esc(x.teamName)}</td><td>${x.transactionType === 'INVESTMENT_DEBIT' ? '-' : '+'}${x.amount}</td><td>${esc(x.description)}</td></tr>`).join('')}
@@ -445,10 +434,10 @@
           </div>
         </details>
         <details style="margin-top:10px">
-          <summary>🧾 Admin action log (${audit.length})</summary>
+          <summary>🧾 Admin action log</summary>
           <div class="s">
             <table>
-              ${audit.map((x) => `<tr><td>${fmtTime(x.createdAt)}</td><td>${esc(x.adminName)}</td><td>${esc(x.action)}</td><td>${esc(JSON.stringify(x.details))}</td></tr>`).join('')}
+              ${audit.map((x) => `<tr><td>${fmtTime(x.createdAt)}</td><td>${esc(x.action)} (${esc(x.adminName)})</td></tr>`).join('')}
             </table>
           </div>
         </details>
@@ -466,33 +455,32 @@
       if (S.authUser?.role === 'ADMIN') {
         return '<div class="c">No teams have registered yet.</div>';
       }
-      return '<div class="c">Loading your team dashboard...</div>';
+      return '';
     }
 
     const c = g.current;
     const minInv = Number(cfg.minInvestment || 100);
     const minTeams = Number(cfg.minTeamsToBack ?? 4);
 
-    // Note: in admin participant preview, check if selected team already invested
     const alreadyInvested =
       S.authUser?.role === 'ADMIN'
         ? c?.investments?.find((i) => Number(i.investorUserId) === Number(p.id))
         : c?.myInvestment;
 
-    let invFormHtml = '';
+    let f = '';
     if (c && c.phase === 'auction') {
       if (Number(p.id) === Number(c.presenterUserId)) {
-        invFormHtml = '<div class="msg warn">🎤 You are presenting. Other teams are investing in you!</div>';
+        f = '<div class="msg warn">🎤 You are presenting. Other teams are investing in you!</div>';
       } else if (alreadyInvested) {
-        invFormHtml = `<div class="msg ok">✅ You invested ${alreadyInvested.amount} coins in this team. Good luck!</div>`;
+        f = `<div class="msg ok">✅ You invested ${alreadyInvested.amount} coins in this team. Good luck!</div>`;
       } else if (S.pending) {
-        invFormHtml = `<div class="msg warn">Invest ${am(S.pending, 18)} in ${esc(c.presenterName)}?<br>You cannot change it after this.</div>
+        f = `<div class="msg warn">Invest ${am(S.pending, 18)} in ${esc(c.presenterName)}?<br>You cannot change it after this.</div>
           <button type="button" class="b g2" data-action="confirm">Yes, invest</button>
           <button type="button" class="b" data-action="cancel">Go back</button>`;
       } else {
         const mx = reserveCap(p);
         const chips = [minInv, 200, 300, 500].filter((v, i, a) => a.indexOf(v) === i && v <= mx);
-        invFormHtml = `<h2 style="margin-top:14px"><i>∑</i>How many coins?</h2>
+        f = `<h2 style="margin-top:14px"><i>∑</i>How many coins?</h2>
           <div class="chips">
             ${chips.map((v) => `<button type="button" data-chip="${v}">${v}</button>`).join('')}
             <button type="button" data-chip="${mx}">Max ${mx}</button>
@@ -502,7 +490,7 @@
           <div class="note">Min ${minInv} coins. Max ${mx} now — keep ${minInv} coins for each team you still need to back.</div>`;
       }
     } else if (c) {
-      invFormHtml = '<div class="note" style="text-align:center;margin-top:10px">Get ready — investing opens when the auction starts.</div>';
+      f = '<div class="note" style="text-align:center;margin-top:10px">Get ready — investing opens when the auction starts.</div>';
     }
 
     const left = Math.max(0, minTeams - Number(p.investedCount || 0));
@@ -543,8 +531,8 @@
       <div class="c a1">
         <h2><i>🎤</i>Now on stage</h2>
         ${timerBlock()}
-        ${invFormHtml}
-        ${S.msg ? `<div class="msg ${S.msgType === 'ok' ? 'ok' : 'bad'}">${esc(S.msg)}</div>` : ''}
+        ${f}
+        ${S.msg && S.msg !== 'ok' ? `<div class="msg bad">${esc(S.msg)}</div>` : ''}
         ${!c ? `<div class="fact">✨ ${FACTS[g.finished.length % FACTS.length]}</div>` : ''}
       </div>
 
@@ -623,29 +611,20 @@
     document.getElementById('ttl').textContent = `🪙 ${title}`;
     document.title = title;
 
-    const connBadge = S.authUser
-      ? `<span class="eq"><span class="conn-dot ${S.connected ? 'ok' : 'bad'}"></span>${S.connected ? 'Live' : 'Syncing'}</span>`
-      : '';
-
     const whoEl = document.getElementById('who');
     if (!S.authUser) {
       whoEl.innerHTML = '';
     } else if (S.authUser.role === 'ADMIN') {
-      whoEl.innerHTML = `${connBadge}
-        <button type="button" data-av="admin" class="${S.av === 'admin' ? 'active-pill' : ''}">Admin</button>
-        <button type="button" data-av="part" class="${S.av === 'part' ? 'active-pill' : ''}">Participant view</button>
-        <button type="button" data-action="logout">Sign out</button>`;
+      whoEl.innerHTML = `<button type="button" data-av="admin" class="${S.av === 'part' ? '' : 'active-pill'}">Admin</button><button type="button" data-av="part" class="${S.av === 'part' ? 'active-pill' : ''}">Participant view</button><button type="button" data-action="logout">Sign out</button>`;
     } else {
-      whoEl.innerHTML = `${connBadge}
-        <span class="eq">${esc(S.game?.me?.name || S.authUser.fullName)}</span>
-        <button type="button" data-action="logout">Sign out</button>`;
+      whoEl.innerHTML = `<span class="eq">${esc(S.game?.me?.name || S.authUser.fullName)}</span><button type="button" data-action="logout">Sign out</button>`;
     }
 
     const appEl = document.getElementById('app');
     if (!S.authUser) {
       appEl.innerHTML = loginView();
     } else if (!S.game) {
-      appEl.innerHTML = '<div class="c">Loading live event data from server...</div>';
+      appEl.innerHTML = '';
     } else if (S.authUser.role === 'ADMIN') {
       if (S.av === 'part') {
         if (!findTeam(S.viewTeamId)) {
@@ -689,18 +668,8 @@
     }
 
     socket = AppAPI.connectSocket({
-      onConnect: () => {
-        S.connected = true;
-        fetchGameState();
-      },
-      onDisconnect: () => {
-        S.connected = false;
-        render();
-      },
-      onReconnect: () => {
-        S.connected = true;
-        fetchGameState();
-      }
+      onConnect: () => fetchGameState(),
+      onReconnect: () => fetchGameState()
     });
 
     if (!socket) return;
@@ -739,7 +708,6 @@
 
   async function handleAction(action, el) {
     S.msg = '';
-    S.msgType = 'bad';
 
     try {
       if (action === 'logout') {
@@ -752,12 +720,6 @@
         S.game = null;
         S.pending = null;
         S.draftAmt = '';
-        render(true);
-        return;
-      }
-
-      if (action === 'toggle-pw') {
-        S.showAdminPw = !S.showAdminPw;
         render(true);
         return;
       }
@@ -813,7 +775,7 @@
       } else if (action === 'pend') {
         const raw = (document.getElementById('amt')?.value ?? S.draftAmt).trim();
         if (!/^\d+$/.test(raw)) {
-          S.msg = 'Enter a positive whole number of coins.';
+          S.msg = 'Enter a whole number of coins.';
           render(true);
           return;
         }
@@ -843,14 +805,12 @@
           }
         });
         S.draftAmt = '';
-        S.msg = `✅ Confirmed ${amount} coins!`;
-        S.msgType = 'ok';
+        S.msg = 'ok';
       }
 
       await fetchGameState(true);
     } catch (err) {
       S.msg = err.message;
-      S.msgType = 'bad';
       render(true);
     }
   }
@@ -910,18 +870,16 @@
           await fetchGameState(true);
         } catch (err) {
           S.msg = err.message;
-          S.msgType = 'bad';
           render(true);
         }
       } else if (e.target.id === 'admin-login-form') {
         e.preventDefault();
         S.msg = '';
-        const email = document.getElementById('ae')?.value?.trim().toLowerCase() || '';
         const password = document.getElementById('pw')?.value || '';
         try {
           const res = await AppAPI.apiRequest('/api/auth/login/admin', {
             method: 'POST',
-            body: { email, password }
+            body: { password }
           });
           S.authUser = res.user;
           S.av = 'admin';
@@ -929,7 +887,6 @@
           await fetchGameState(true);
         } catch (err) {
           S.msg = err.message;
-          S.msgType = 'bad';
           render(true);
         }
       }
@@ -1024,7 +981,6 @@
     });
   }
 
-  // Smooth circular countdown update using authoritative server deadline
   setInterval(() => {
     const c = S.game?.current;
     if (!c || c.phase !== 'auction') return;

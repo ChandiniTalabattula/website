@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateParticipantRegister } = require('../src/validators/authValidator');
+const { validateParticipantRegister, validateAdminLogin } = require('../src/validators/authValidator');
 const { validateSubmitInvestment } = require('../src/validators/investmentValidator');
 const { validateCreatePresentation } = require('../src/validators/presentationValidator');
 
@@ -48,6 +48,19 @@ test('authValidator validates and normalizes participant registration input', ()
       }),
     /valid email/
   );
+});
+
+test('validateAdminLogin accepts email+password or password-only login and rejects invalid inputs', () => {
+  assert.deepEqual(validateAdminLogin({ email: ' ADMIN1@Event.Local ', password: 'Secret!' }), {
+    email: 'admin1@event.local',
+    password: 'Secret!'
+  });
+  assert.deepEqual(validateAdminLogin({ password: 'Secret!' }), {
+    email: null,
+    password: 'Secret!'
+  });
+  assert.throws(() => validateAdminLogin({ email: 'not-an-email', password: 'Secret!' }), /Valid administrator email/);
+  assert.throws(() => validateAdminLogin({ password: '' }), /Admin password is required/);
 });
 
 test('investmentValidator enforces >=100 whole numbers and confirmation flag', () => {
