@@ -18,7 +18,11 @@
     return loc.origin;
   }
 
-  const API_ORIGIN = resolveApiOrigin();
+  const API_ORIGIN =
+  (global.location.hostname === 'localhost' ||
+   global.location.hostname === '127.0.0.1')
+    ? `${global.location.protocol}//${global.location.hostname}:3000`
+    : 'https://virtual-game-backend-fdm3.onrender.com';
 
   async function apiRequest(path, options = {}) {
     const config = {
