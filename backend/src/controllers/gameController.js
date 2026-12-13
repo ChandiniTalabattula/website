@@ -10,7 +10,7 @@ const gameService = require('../services/gameService');
 function setAuthCookie(res, token) {
   res.cookie(env.cookieName, token, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: 'none',
     secure: env.isProd,
     path: '/',
     maxAge: 12 * 60 * 60 * 1000
