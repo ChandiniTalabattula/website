@@ -12,7 +12,7 @@ const authService = require('../services/authService');
 function setAuthCookie(res, token) {
   res.cookie(env.cookieName, token, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: 'none',
     secure: env.isProd,
     path: '/',
     maxAge: 12 * 60 * 60 * 1000
@@ -72,7 +72,7 @@ const loginAdmin = asyncHandler(async (req, res) => {
 const logout = asyncHandler(async (_req, res) => {
   res.clearCookie(env.cookieName, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: 'none',
     secure: env.isProd,
     path: '/'
   });
