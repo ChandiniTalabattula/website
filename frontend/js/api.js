@@ -8,15 +8,7 @@
 (function (global) {
   'use strict';
 
-  function resolveApiOrigin() {
-    const loc = global.location;
-    // If served directly by Express (standard port or same origin), use same origin.
-    // If opened via a separate dev server (e.g., Live Server on port 5500), target port 3000 on same hostname.
-    if (loc.port === '5500' || loc.port === '5501') {
-      return `${loc.protocol}//${loc.hostname}:3000`;
-    }
-    return loc.origin;
-  }
+ 
 
   const API_ORIGIN =
   (global.location.hostname === 'localhost' ||
